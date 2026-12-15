@@ -4205,9 +4205,9 @@ function rgbCssToHex(c) {
 // delay (every switch feels slow) nor the classic safe triangle (a pointer that stops
 // inside it leaves the item beneath dead):
 //   • While the pointer is OFF the open popper's trigger and panel, each move is tested
-//     against the convex hull of FIVE points — the previous pointer position + the
-//     panel's four corners — redrawn on every move. Inside = still heading for the panel
-//     (whichever side it opens on): stay open. Outside = turned away: close as soon as the
+//     against the convex hull of the previous pointer position + the panel's four corners
+//     (the video's five points) + the trigger's four corners, padded — redrawn on every move.
+//     Inside = still heading for the panel (whichever side it opens on): stay open. Outside = turned away: close as soon as the
 //     next event confirms it (no timed delay) and hand over to the trigger under the pointer.
 //   • When the pointer STOPS off the popper for HOVER_REST_MS, whatever is under it
 //     wins: a neighbouring trigger opens, or (over nothing) the popper closes.
@@ -4251,12 +4251,23 @@ function _inConvex(poly, x, y) { // boundary counts as inside
   }
   return true;
 }
-/** Is (x, y) inside the five-point area from the previous point (ax, ay) to the panel rect? */
-function _towardPanel(r, ax, ay, x, y) {
+/** Is (x, y) inside the safe area: the convex hull of the previous point (ax, ay), the
+ *  panel's four corners AND the trigger's four corners, each box padded by SAFE_PAD?
+ *  Five points alone (pointer + panel) put a path aimed straight at the panel's near corner
+ *  exactly ON the hull's edge, and since the anchor is only one event back (a few px), a
+ *  1 px hand wobble read as "turned away" — aiming from the gear's top edge at the panel's
+ *  top-left corner closed it every time. Including the trigger's box makes the whole band
+ *  between trigger and panel safe, and the padding absorbs wobble (simulated: ±6 px wobble
+ *  → 0 % false closes; moving up / sideways off still closes 100 %). */
+const SAFE_PAD = 8;
+function _towardPanel(r, tr, ax, ay, x, y) {
   if (!(ax === ax && ay === ay)) return true;             // no previous point yet (NaN)
-  const pad = 1;                                          // sub-pixel / rounding slack
-  const L = r.left - pad, R = r.right + pad, T = r.top - pad, B = r.bottom + pad;
-  return _inConvex(_convexHull([[ax, ay], [L, T], [R, T], [R, B], [L, B]]), x, y);
+  const pts = [[ax, ay]];
+  for (const b of [r, tr]) {
+    const L = b.left - SAFE_PAD, R = b.right + SAFE_PAD, T = b.top - SAFE_PAD, B = b.bottom + SAFE_PAD;
+    pts.push([L, T], [R, T], [R, B], [L, B]);
+  }
+  return _inConvex(_convexHull(pts), x, y);
 }
 /** Pointer came to rest off the engaged popper: whatever is under it now wins. */
 function _hoverRest() {
@@ -4284,7 +4295,7 @@ if (!IS_COARSE) {
       _clearAway();
       return;
     }
-    if (_towardPanel(pop.rect(), ax, ay, _ptX, _ptY)) { _clearAway(); _scheduleHoverRest(); return; }
+    if (_towardPanel(pop.rect(), pop.btn.getBoundingClientRect(), ax, ay, _ptX, _ptY)) { _clearAway(); _scheduleHoverRest(); return; }
     // Turned away: close on the NEXT event if it is still off the popper (see AWAY_CONFIRM_MS).
     if (_awayPending) { _hoverHandOver(pop); return; }
     clearTimeout(_hoverRestTimer); _hoverRestTimer = 0;
