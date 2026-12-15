@@ -2100,30 +2100,10 @@ body.about-modal-open { overflow: hidden; }
 .settings-panel-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--r-md); }
 .settings-panel-scroll::-webkit-scrollbar-track { background: transparent; }
 
-/* Invisible bridge over the gap so hover doesn't break when moving to panel
-   (lives on the wrap, not the panel, so the panel's overflow can't clip it;
-   only exists while hovered, so it never intercepts stray pointer events) */
-/* The hover reveal + gap bridge are for POINTER devices only. On touch a tap
-   applies a sticky :hover that would reveal the panel BEFORE onOpen renders it
-   (an empty popper on first open); touch instead reveals it via .settings-open,
-   which openIt sets immediately AFTER rendering. */
-@media (hover: hover) {
-  .settings-wrap:hover::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    right: 0;
-    width: min(360px, calc(100vw - 4rem));
-    height: 8px;
-  }
-  .settings-wrap:hover .settings-panel {
-    opacity: 1;
-    transform: translateY(0);
-    visibility: visible;
-    pointer-events: auto;
-    transition: opacity var(--dur-slow) ease, transform var(--dur-slow) ease;
-  }
-}
+/* Revealed ONLY by .settings-open, never by CSS :hover — JS owns hover intent (a
+   five-point safe area toward the panel + a 50 ms rest; see setupHoverPopper), so
+   the trip from the icon to its panel needs no gap bridge, and brushing past the
+   neighbouring icon on the way can't flash its panel open. */
 .settings-wrap.settings-open .settings-panel {
   opacity: 1;
   transform: translateY(0);

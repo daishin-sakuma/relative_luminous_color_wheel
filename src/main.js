@@ -4199,10 +4199,83 @@ function rgbCssToHex(c) {
   }));
 }
 
+// ─── Hover intent: five-point safe area + 50 ms rest ──────────────────────────
+// Shared by every hover popper so a diagonal trip from a trigger to its panel never
+// closes it, nor brushes a neighbouring trigger open ("wrong menu"). Neither a close
+// delay (every switch feels slow) nor the classic safe triangle (a pointer that stops
+// inside it leaves the item beneath dead):
+//   • While the pointer is OFF the open popper's trigger and panel, each move is tested
+//     against the convex hull of FIVE points — the previous pointer position + the
+//     panel's four corners — redrawn on every move. Inside = still heading for the panel
+//     (whichever side it opens on): stay open. Outside = turned away: close at once and
+//     hand over to whatever trigger is under the pointer — no delay.
+//   • When the pointer STOPS off the popper for HOVER_REST_MS, whatever is under it
+//     wins: a neighbouring trigger opens, or (over nothing) the popper closes.
+// Fine pointers only — touch opens by tap and closes by backdrop / outside tap.
+const HOVER_REST_MS = 50;
+/** @type {{btn: HTMLElement, contains: (n: any) => boolean, rect: () => DOMRect, engaged: () => boolean, open: () => void, close: () => void}[]} */
+const _hoverPops = [];
+let _ptX = NaN, _ptY = NaN, _ptTarget = /** @type {any} */ (null), _hoverRestTimer = 0;
+function _convexHull(pts) { // Andrew's monotone chain; returns the hull's vertices in order
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function _inConvex(poly, x, y) { // boundary counts as inside
+  let pos = false, neg = false;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c > 0) pos = true; else if (c < 0) neg = true;
+    if (pos && neg) return false;
+  }
+  return true;
+}
+/** Is (x, y) inside the five-point area from the previous point (ax, ay) to the panel rect? */
+function _towardPanel(r, ax, ay, x, y) {
+  if (!(ax === ax && ay === ay)) return true;             // no previous point yet (NaN)
+  const pad = 1;                                          // sub-pixel / rounding slack
+  const L = r.left - pad, R = r.right + pad, T = r.top - pad, B = r.bottom + pad;
+  return _inConvex(_convexHull([[ax, ay], [L, T], [R, T], [R, B], [L, B]]), x, y);
+}
+/** Pointer came to rest off the engaged popper: whatever is under it now wins. */
+function _hoverRest() {
+  _hoverRestTimer = 0;
+  const pop = _hoverPops.find(p => p.engaged());
+  if (!pop || pop.contains(_ptTarget)) return;
+  pop.close();
+  const next = _hoverPops.find(p => p !== pop && _ptTarget && p.btn.contains(_ptTarget));
+  if (next) next.open();
+}
+function _scheduleHoverRest() { clearTimeout(_hoverRestTimer); _hoverRestTimer = window.setTimeout(_hoverRest, HOVER_REST_MS); }
+if (!IS_COARSE) {
+  // Capture phase so the decision runs before any handler on the target; pointerenter on
+  // a neighbouring trigger (dispatched before this move) has already deferred to it.
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const ax = _ptX, ay = _ptY;
+    _ptX = e.clientX; _ptY = e.clientY; _ptTarget = e.target;
+    const pop = _hoverPops.find(p => p.engaged());
+    if (!pop) return;
+    if (pop.contains(e.target)) { clearTimeout(_hoverRestTimer); _hoverRestTimer = 0; return; }
+    if (_towardPanel(pop.rect(), ax, ay, _ptX, _ptY)) { _scheduleHoverRest(); return; }
+    clearTimeout(_hoverRestTimer); _hoverRestTimer = 0;   // turned away → no delay
+    pop.close();
+    const next = _hoverPops.find(p => p !== pop && p.btn.contains(e.target));
+    if (next) next.open();
+  }, { capture: true, passive: true });
+  // Pointer left the document: nothing is under it any more, so the rest closes the popper.
+  document.addEventListener('pointerout', e => { if (!e.relatedTarget && e.pointerType !== 'touch') _ptTarget = null; }, true);
+}
+
 // ─── Hover/tap popper (Preferences + Layout preview) ──────────────────────────
 // Reusable dropdown wiring shared by the Preferences gear and the Layout-preview
-// window icon. Opens on mouse hover (CSS) and on tap (sticky :hover); a click
-// toggles it and .settings-dismissed force-closes over a lingering :hover.
+// window icon. Opens on mouse hover and on tap; on fine pointers it stays open on the
+// way to its panel and closes when the pointer turns away or rests elsewhere (hover
+// intent above). .settings-dismissed force-closes over a lingering touch :hover.
 // syncPanelHeight caps the popper to the visible viewport so it never runs off a
 // short screen, leaving a bottom gap equal to the body's side padding; its
 // content then scrolls inside (overflow-y:auto in CSS). `onOpen` runs on every
@@ -4237,15 +4310,29 @@ function setupHoverPopper(wrap, btn, panel, onOpen) {
   // Gate on `!== 'touch'` (not `=== 'mouse'`): the first pointer event after load can report an
   // empty pointerType, which `=== 'mouse'` would drop — so hover revealed the panel via CSS but
   // onOpen never ran and the popper showed empty on the first open.
-  wrap.addEventListener('pointerenter', e => { if (!IS_COARSE && e.pointerType !== 'touch') refresh(); });
+  // Re-entering the open popper (back from a trip off it) re-engages hover intent; it never
+  // opens a closed one — only the trigger does (or the hover-intent hand-over), so brushing
+  // past a neighbouring trigger on the way to another panel can't reveal or rebuild it.
+  wrap.addEventListener('pointerenter', e => { if (!IS_COARSE && e.pointerType !== 'touch' && sOpen) { hovered = true; refresh(); } });
   window.addEventListener('resize', syncPanelHeight);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', syncPanelHeight);
   syncPanelHeight();
   if (!btn) return;
   let sOpen = false;
+  // `hovered`: opened (or re-entered) by the mouse, so hover intent governs its closing. A
+  // keyboard-opened popper is not, and stays put however the mouse moves elsewhere.
+  let hovered = false;
   const openIt  = () => { sOpen = true;  wrap.classList.remove('settings-dismissed'); wrap.classList.add('settings-open'); refresh(); };
-  const closeIt = () => { sOpen = false; _populated = false; wrap.classList.remove('settings-open'); wrap.classList.add('settings-dismissed'); btn.blur(); };
-  const reset   = () => { sOpen = false; _populated = false; wrap.classList.remove('settings-open', 'settings-dismissed'); };
+  const closeIt = () => { sOpen = false; hovered = false; _populated = false; wrap.classList.remove('settings-open'); wrap.classList.add('settings-dismissed'); btn.blur(); };
+  const pop = {
+    btn,
+    contains: n => !!n && n !== backdrop && (btn.contains(n) || panel.contains(n)),
+    rect: () => panel.getBoundingClientRect(),
+    engaged: () => sOpen && hovered,
+    open: () => { _hoverPops.forEach(p => { if (p !== pop) p.close(); }); openIt(); hovered = true; },
+    close: () => { if (sOpen) closeIt(); },
+  };
+  _hoverPops.push(pop);
   // Mobile: a dim backdrop behind the modal sheet. It lives inside the wrap (so
   // the outside-close below, which treats anything in the wrap as "not outside",
   // ignores it) but carries its own tap-to-close — the standard modal dismissal.
@@ -4256,25 +4343,19 @@ function setupHoverPopper(wrap, btn, panel, onOpen) {
   wrap.appendChild(backdrop);
   backdrop.addEventListener('pointerdown', () => closeIt());
   // Hover model — fine pointers only (coarse/touch opens by tap, closes by tapping the
-  // backdrop). Hovering the trigger opens; moving the cursor OUT of the popover closes it.
-  // In the narrow-width MODAL layout the panel is also revealed by the CSS `:hover`, and a
-  // full-screen backdrop (child of the wrap) keeps the wrap hovered everywhere — so
-  // wrap.pointerleave never fires and only .settings-dismissed (closeIt) can hide it. The
-  // backdrop, by z-order, receives pointer moves only when the cursor is OFF both the trigger
-  // and the panel. There, keep open only while the cursor is in the corridor directly between
-  // the trigger and the panel (i.e. aimed at the panel); a move up or sideways closes at once.
-  btn.addEventListener('pointerenter', e => { if (!IS_COARSE && e.pointerType !== 'touch') openIt(); });
-  backdrop.addEventListener('pointermove', e => {
-    if (IS_COARSE || e.pointerType === 'touch' || !sOpen) return;
-    const tr = btn.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-    // The panel sits just below the trigger; the only "toward the panel" path across the
-    // backdrop is the thin gap directly beneath the trigger. Anywhere else on the backdrop
-    // (above, or off to the side) is a move away → close immediately.
-    const towardPanel = e.clientY >= tr.bottom - 1 && e.clientY <= pr.top + 1 &&
-                        e.clientX >= tr.left - 2 && e.clientX <= tr.right + 2;
-    if (!towardPanel) closeIt();
+  // backdrop). Hovering the trigger opens it at once — unless another popper is engaged,
+  // in which case the pointer may just be crossing this trigger on its way to THAT panel:
+  // the hover-intent move handler decides (turned away → switch now; rest → switch). Off
+  // the trigger and panel, the hover-intent controller keeps it open while the pointer
+  // heads for the panel and closes it otherwise. The narrow-width MODAL layout's backdrop
+  // counts as "off" too (pop.contains excludes it), so it needs no corridor of its own.
+  btn.addEventListener('pointerenter', e => {
+    if (IS_COARSE || e.pointerType === 'touch') return;
+    if (_hoverPops.some(p => p !== pop && p.engaged())) return;
+    pop.open();
   });
-  wrap.addEventListener('pointerleave', e => { if (!IS_COARSE && e.pointerType !== 'touch') reset(); });
+  // Leaving the document (no further moves to judge) still closes it after the rest.
+  wrap.addEventListener('pointerleave', e => { if (!IS_COARSE && e.pointerType !== 'touch' && sOpen && hovered) _scheduleHoverRest(); });
   btn.addEventListener('click', e => {
     // A POINTER press (mouse or touch) only ever OPENS: pressing the trigger of an
     // already-open popper keeps it open — never a close→reopen flicker (on desktop the
