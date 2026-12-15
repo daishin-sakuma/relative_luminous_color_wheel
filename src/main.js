@@ -4069,6 +4069,19 @@ function downloadExport(format) {
     };
     if (wide.addEventListener) wide.addEventListener('change', onChange);
     else if (wide.addListener) wide.addListener(onChange);
+
+    // Footer "Credits & licenses" link: open "What is this?" (modal or inline) with the
+    // Credits block expanded and scrolled into view. The third-party notices (incl. the
+    // W3C notice APCA-W3 requires to be viewable to users) live in that block.
+    const creditsLink = document.getElementById('credits-link');
+    const credits = document.getElementById('credits');
+    if (creditsLink && credits) creditsLink.addEventListener('click', e => {
+      e.preventDefault();
+      if (wide.matches) { openViaKeyboard = e.detail === 0; openModal(); }
+      else details.open = true;
+      credits.open = true;
+      requestAnimationFrame(() => credits.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    });
   }
 }
 
