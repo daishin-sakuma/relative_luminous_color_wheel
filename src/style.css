@@ -1874,6 +1874,21 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
 .about-body ul { padding-left: var(--space-12); display: flex; flex-direction: column; gap: var(--space-5); }
 /* Standards note + disclaimer, set quiet and small so the essentials read first. */
 .about-fineprint { font-size: var(--fs-md); color: var(--muted); }
+/* Credits & licenses: third-party notices, collapsed by default; the full license texts sit
+   in nested disclosures so the block stays short until someone asks for them. */
+.about-credits { margin-top: var(--space-7); font-size: var(--fs-md); color: var(--muted); }
+.about-credits > summary,
+.about-license > summary { cursor: pointer; color: var(--text); }
+.about-credits > summary { letter-spacing: var(--ls-6); text-transform: uppercase; }
+.about-credits a { color: inherit; }
+.about-license { margin-top: var(--space-5); }
+.about-license-text {
+  margin: var(--space-5) 0 0; padding: var(--space-6);
+  max-height: 16rem; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace; font-size: var(--fs-2xs); line-height: 1.5;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-md);
+}
 /* Inline code/literals (e.g. #RRGGBBAA, oklch(), $value, {alias}). Set in NATS — the same face
    as the body — instead of a clashing monospace, so it reads as part of the prose. A faint,
    theme-adaptive tint (a slice of the current text colour) and a snug chip mark it as a literal
