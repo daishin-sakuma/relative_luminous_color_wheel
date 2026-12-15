@@ -4207,15 +4207,32 @@ function rgbCssToHex(c) {
 //   • While the pointer is OFF the open popper's trigger and panel, each move is tested
 //     against the convex hull of FIVE points — the previous pointer position + the
 //     panel's four corners — redrawn on every move. Inside = still heading for the panel
-//     (whichever side it opens on): stay open. Outside = turned away: close at once and
-//     hand over to whatever trigger is under the pointer — no delay.
+//     (whichever side it opens on): stay open. Outside = turned away: close as soon as the
+//     next event confirms it (no timed delay) and hand over to the trigger under the pointer.
 //   • When the pointer STOPS off the popper for HOVER_REST_MS, whatever is under it
 //     wins: a neighbouring trigger opens, or (over nothing) the popper closes.
 // Fine pointers only — touch opens by tap and closes by backdrop / outside tap.
 const HOVER_REST_MS = 50;
-/** @type {{btn: HTMLElement, contains: (n: any) => boolean, rect: () => DOMRect, engaged: () => boolean, open: () => void, close: () => void}[]} */
+/** @type {{btn: HTMLElement, contains: (n: any) => boolean, over: (x: number, y: number) => boolean, rect: () => DOMRect, engaged: () => boolean, open: () => void, close: () => void}[]} */
 const _hoverPops = [];
 let _ptX = NaN, _ptY = NaN, _ptTarget = /** @type {any} */ (null), _hoverRestTimer = 0;
+// A "turned away" sample is CONFIRMED by the next pointer event before it closes anything:
+// Chromium (seen in Vivaldi) occasionally delivers a single stray pointermove hundreds of px
+// away from the real cursor — it even flips the cursor to the I-beam of the content there —
+// and the next event is back on the panel. Acting on that one sample closed the popper
+// mid-use (and the pre-hover-intent code closed on the pointerleave it causes). A real
+// turn-away is followed by another off-panel event within a frame, so this costs ~one event;
+// if no further event comes at all, AWAY_CONFIRM_MS closes it.
+const AWAY_CONFIRM_MS = 120;
+let _awayPending = false, _awayTimer = 0;
+function _clearAway() { if (_awayPending) { _awayPending = false; clearTimeout(_awayTimer); _awayTimer = 0; return true; } return false; }
+/** Close the engaged popper (turned away / rested off it) and hand over to the trigger under the pointer. */
+function _hoverHandOver(pop) {
+  clearTimeout(_hoverRestTimer); _hoverRestTimer = 0; _clearAway();
+  pop.close();
+  const next = _hoverPops.find(p => p !== pop && _ptTarget && p.btn.contains(_ptTarget));
+  if (next) next.open();
+}
 function _convexHull(pts) { // Andrew's monotone chain; returns the hull's vertices in order
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -4245,10 +4262,9 @@ function _towardPanel(r, ax, ay, x, y) {
 function _hoverRest() {
   _hoverRestTimer = 0;
   const pop = _hoverPops.find(p => p.engaged());
-  if (!pop || pop.contains(_ptTarget)) return;
-  pop.close();
-  const next = _hoverPops.find(p => p !== pop && _ptTarget && p.btn.contains(_ptTarget));
-  if (next) next.open();
+  // Off the document (_ptTarget null) → close even if the last point was on the panel's edge.
+  if (!pop || _awayPending || (_ptTarget && (pop.contains(_ptTarget) || pop.over(_ptX, _ptY)))) return;
+  _hoverHandOver(pop);
 }
 function _scheduleHoverRest() { clearTimeout(_hoverRestTimer); _hoverRestTimer = window.setTimeout(_hoverRest, HOVER_REST_MS); }
 if (!IS_COARSE) {
@@ -4260,15 +4276,29 @@ if (!IS_COARSE) {
     _ptX = e.clientX; _ptY = e.clientY; _ptTarget = e.target;
     const pop = _hoverPops.find(p => p.engaged());
     if (!pop) return;
-    if (pop.contains(e.target)) { clearTimeout(_hoverRestTimer); _hoverRestTimer = 0; return; }
-    if (_towardPanel(pop.rect(), ax, ay, _ptX, _ptY)) { _scheduleHoverRest(); return; }
-    clearTimeout(_hoverRestTimer); _hoverRestTimer = 0;   // turned away → no delay
-    pop.close();
-    const next = _hoverPops.find(p => p !== pop && p.btn.contains(e.target));
-    if (next) next.open();
+    // "On the popper" is judged by the pointer's POSITION as well as the DOM target: a move
+    // can carry a stray exit (a pointerleave on the wrap / a null relatedTarget while the
+    // pointer is still over the panel). Inside the trigger's or panel's box always counts.
+    if (pop.contains(e.target) || pop.over(_ptX, _ptY)) {
+      clearTimeout(_hoverRestTimer); _hoverRestTimer = 0;
+      _clearAway();
+      return;
+    }
+    if (_towardPanel(pop.rect(), ax, ay, _ptX, _ptY)) { _clearAway(); _scheduleHoverRest(); return; }
+    // Turned away: close on the NEXT event if it is still off the popper (see AWAY_CONFIRM_MS).
+    if (_awayPending) { _hoverHandOver(pop); return; }
+    clearTimeout(_hoverRestTimer); _hoverRestTimer = 0;
+    _awayPending = true;
+    _awayTimer = window.setTimeout(() => { _awayTimer = 0; if (_awayPending) _hoverHandOver(pop); }, AWAY_CONFIRM_MS);
   }, { capture: true, passive: true });
   // Pointer left the document: nothing is under it any more, so the rest closes the popper.
-  document.addEventListener('pointerout', e => { if (!e.relatedTarget && e.pointerType !== 'touch') _ptTarget = null; }, true);
+  // (A null relatedTarget while still over the engaged popper's box is the same stray
+  // hit-test as above, not an exit — ignore it.)
+  document.addEventListener('pointerout', e => {
+    if (e.relatedTarget || e.pointerType === 'touch') return;
+    if (_hoverPops.some(p => p.engaged() && p.over(e.clientX, e.clientY))) return;
+    _ptTarget = null;
+  }, true);
 }
 
 // ─── Hover/tap popper (Preferences + Layout preview) ──────────────────────────
@@ -4328,6 +4358,7 @@ function setupHoverPopper(wrap, btn, panel, onOpen) {
     btn,
     contains: n => !!n && n !== backdrop && (btn.contains(n) || panel.contains(n)),
     rect: () => panel.getBoundingClientRect(),
+    over: (x, y) => [btn, panel].some(el => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }),
     engaged: () => sOpen && hovered,
     open: () => { _hoverPops.forEach(p => { if (p !== pop) p.close(); }); openIt(); hovered = true; },
     close: () => { if (sOpen) closeIt(); },
@@ -4355,7 +4386,7 @@ function setupHoverPopper(wrap, btn, panel, onOpen) {
     pop.open();
   });
   // Leaving the document (no further moves to judge) still closes it after the rest.
-  wrap.addEventListener('pointerleave', e => { if (!IS_COARSE && e.pointerType !== 'touch' && sOpen && hovered) _scheduleHoverRest(); });
+  wrap.addEventListener('pointerleave', e => { if (!IS_COARSE && e.pointerType !== 'touch' && sOpen && hovered && !pop.over(e.clientX, e.clientY)) _scheduleHoverRest(); });
   btn.addEventListener('click', e => {
     // A POINTER press (mouse or touch) only ever OPENS: pressing the trigger of an
     // already-open popper keeps it open — never a close→reopen flicker (on desktop the
