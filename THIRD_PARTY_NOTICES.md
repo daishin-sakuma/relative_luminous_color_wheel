@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Relative Luminous Color Wheel is MIT-licensed (see [LICENSE](./LICENSE)), but it includes or is derived from the third-party works listed below, each under its own license. The same notices are shown in the app under **What is this? → Credits & licenses**, and ship with every build (web, desktop, Figma plugin).
+Relative Luminous Color Wheel is MIT-licensed (see [LICENSE](./LICENSE)), but it includes or is derived from the third-party works listed below, each under its own license. The same notices are shown on the app’s [Licenses page](https://relative-luminous-color-wheel.vercel.app/licenses.html), and ship with every build (web, desktop, Figma plugin).
 
 | Component | Used for | License |
 |---|---|---|

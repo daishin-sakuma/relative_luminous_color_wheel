@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Licenses | Relative Luminous Color Picker</title>
+  <meta name="description" content="The font, icons and contrast algorithm used in Relative Luminous Color Picker, with their licenses.">
+  <link rel="canonical" href="https://relative-luminous-color-wheel.vercel.app/licenses.html">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f7f7" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/src/style.css">
+  <script>
+    // The theme chosen in the app (see index.html).
+    try {
+      const root = document.documentElement;
+      const t = localStorage.getItem('theme');
+      const theme = t === 'light' || t === 'dark' ? t
+        : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      root.dataset.theme = theme;
+      const num = (key, lo, hi) => {
+        const n = parseFloat(localStorage.getItem(key));
+        return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : null;
+      };
+      const h = num('ui-hue', 0, 359), s = num('ui-sat', 0, 200), gl = num('ui-ground-l-' + theme, 0, 100);
+      if (h !== null) root.style.setProperty('--ui-hue', String(h));
+      if (s !== null) root.style.setProperty('--ui-sat', (s / 100).toFixed(4));
+      if (gl !== null) root.style.setProperty('--ui-ground-l', String(gl));
+    } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
+</head>
+<body>
+<div class="licenses">
+  <header><a class="wordmark" href="/">Relative Luminous Color Wheel</a></header>
+  <main>
+    <h1>Licenses</h1>
+    <p>
+      Relative Luminous Color Picker is open source under the
+      <a href="https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>.
+      It is built with the font, icons and algorithm below. Each one remains under its own license. The
+      <a href="/THIRD-PARTY-LICENSES.txt">full license texts</a> include the copyright notices.
+    </p>
+    <p>
+      The name, logo and icon of this app are not covered by the MIT License. See the
+      <a href="https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/TRADEMARKS.md" target="_blank" rel="noopener noreferrer">name and logo policy</a>.
+    </p>
+    <h2>Fonts</h2>
+    <ul class="license-list">
+      <li>
+        <span class="license-name"><a href="https://fonts.google.com/specimen/NATS" target="_blank" rel="noopener noreferrer">NATS</a></span>
+        <span>App interface</span>
+        <span class="license-id">OFL-1.1</span>
+      </li>
+    </ul>
+    <h2>Icons</h2>
+    <ul class="license-list">
+      <li>
+        <span class="license-name"><a href="https://heroicons.com" target="_blank" rel="noopener noreferrer">Heroicons</a></span>
+        <span>Interface icons (some modified)</span>
+        <span class="license-id">MIT</span>
+      </li>
+    </ul>
+    <h2>Algorithms</h2>
+    <ul class="license-list">
+      <li>
+        <span class="license-name"><a href="https://github.com/Myndex/apca-w3" target="_blank" rel="noopener noreferrer">APCA-W3</a><span class="license-version">0.0.98G-4g</span></span>
+        <span>APCA contrast math and font lookup table, ported to JavaScript</span>
+        <span class="license-id"><a href="https://github.com/Myndex/apca-w3/blob/master/LICENSE.md" target="_blank" rel="noopener noreferrer">W3 License</a></span>
+      </li>
+    </ul>
+    <h2>Trademarks</h2>
+    <p>
+      X, Pinterest, LINE and Figma logos are trademarks of their respective owners, used only to identify
+      share destinations and the Figma plugin. “APCA” is a trademark of Myndex Research. No affiliation
+      with or endorsement by any of them is implied.
+    </p>
+    <p class="licenses-back"><a href="/">Back to the color picker</a></p>
+  </main>
+</div>
+</body>
+</html>

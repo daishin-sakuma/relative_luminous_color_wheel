@@ -1874,20 +1874,29 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
 .about-body ul { padding-left: var(--space-12); display: flex; flex-direction: column; gap: var(--space-5); }
 /* Standards note + disclaimer, set quiet and small so the essentials read first. */
 .about-fineprint { font-size: var(--fs-md); color: var(--muted); }
-/* Credits & licenses: third-party notices, collapsed by default; the full license texts sit
-   in nested disclosures so the block stays short until someone asks for them. */
-.about-credits { margin-top: var(--space-7); font-size: var(--fs-md); color: var(--muted); }
-.about-credits > summary,
-.about-license > summary { cursor: pointer; color: var(--text); }
-.about-credits > summary { letter-spacing: var(--ls-6); text-transform: uppercase; }
-.about-credits a { color: inherit; }
-.about-license { margin-top: var(--space-5); }
-.about-license-text {
-  margin: var(--space-5) 0 0; padding: var(--space-6);
-  max-height: 16rem; overflow: auto;
-  white-space: pre-wrap; overflow-wrap: anywhere;
-  font-family: ui-monospace, monospace; font-size: var(--fs-2xs); line-height: 1.5;
-  background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r-md);
+.about-fineprint a { color: inherit; }
+/* licenses.html: name · use · license id */
+.licenses { max-width: 720px; margin: 0 auto; padding: var(--space-10) var(--space-13) var(--space-14); font-size: var(--fs-lg); line-height: var(--lh-relaxed); }
+.licenses a { color: var(--text); text-underline-offset: 0.2em; }
+.licenses a.wordmark { color: var(--muted); text-decoration: none; }
+.licenses a:hover { opacity: 0.7; }
+.licenses h1 { margin: var(--space-14) 0 var(--space-9); font-size: var(--fs-2xl); font-weight: normal; line-height: var(--lh-snug); }
+.licenses h2 { margin: var(--space-14) 0 var(--space-6); font-size: var(--fs-xl); font-weight: normal; }
+.licenses p,
+.license-list { color: color-mix(in srgb, var(--text) 74%, var(--ground)); }
+.licenses p + p { margin-top: var(--space-9); }
+.licenses .licenses-back { margin-top: var(--space-14); }
+.license-list { list-style: none; }
+.license-list li {
+  display: grid; grid-template-columns: 5fr 7fr 3fr; gap: var(--space-3) var(--space-11);
+  padding: var(--space-8) 0; border-bottom: 1px solid var(--border);
+}
+.license-name { overflow-wrap: anywhere; }
+.license-version { margin-left: var(--space-7); font-size: var(--fs-md); }
+.license-id { color: var(--text); text-align: right; }
+@media (max-width: 560px) {
+  .license-list li { grid-template-columns: 1fr auto; }
+  .license-list li > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
 }
 /* Inline code/literals (e.g. #RRGGBBAA, oklch(), $value, {alias}). Set in NATS — the same face
    as the body — instead of a clashing monospace, so it reads as part of the prose. A faint,

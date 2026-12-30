@@ -51,6 +51,8 @@ The whole app is three files — `index.html`, `src/main.js`, `src/style.css` �
 
 [MIT](./LICENSE) © 2026 Daishin Sakuma
 
+The app name, logo and icon are not covered by the MIT License. If you publish your own version, use your own name and logo. See [TRADEMARKS.md](./TRADEMARKS.md).
+
 ### Third-party notices
 
-This project bundles the [NATS](https://fonts.google.com/specimen/NATS) font (SIL OFL 1.1), icons adapted from [Heroicons](https://heroicons.com) (MIT), and a port of the [APCA-W3](https://github.com/Myndex/apca-w3) contrast algorithm (W3 License for Compliant Code Only). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full notices; they are also shown in the app under **What is this? → Credits & licenses**.
+This project bundles the [NATS](https://fonts.google.com/specimen/NATS) font (SIL OFL 1.1), icons adapted from [Heroicons](https://heroicons.com) (MIT), and a port of the [APCA-W3](https://github.com/Myndex/apca-w3) contrast algorithm (W3 License for Compliant Code Only). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full notices; they are also shown on the app’s [Licenses page](https://relative-luminous-color-wheel.vercel.app/licenses.html).
