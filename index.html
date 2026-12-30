@@ -101,7 +101,7 @@
     "applicationCategory": "DesignApplication",
     "applicationSubCategory": "Accessibility Tool",
     "operatingSystem": "Web",
-    "softwareVersion": "2.12.19",
+    "softwareVersion": "2.12.20",
     "browserRequirements": "Requires JavaScript and WebGL",
     "inLanguage": "en",
     "isAccessibleForFree": true,
@@ -142,7 +142,7 @@
   }
   </script>
 
-  <!-- FAQ structured data — mirrors the visible "What is this?" Q&A -->
+  <!-- FAQ structured data — mirrors the Q&A in the Info modal -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -201,7 +201,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.12.19</span>
+    <span class="app-version">ver. 2.12.20</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
@@ -743,71 +743,62 @@
 
 </main>
 
-<section class="about">
-  <details>
-    <summary><h2>What is this? — an accessible color picker &amp; WCAG 2.2 / APCA contrast checker</h2></summary>
-    <div class="about-body">
-      <p>
-        <strong>Relative Luminous Color Picker</strong> is a free, private <strong>accessible color
-        picker</strong> and <strong>WCAG 2.2 / APCA contrast checker</strong> built on a luminance-locked
-        color wheel. Every color on the wheel shares one relative luminance, so once you lock a contrast
-        target the pair can't fall below it — accessible color <strong>by construction</strong>, not by
-        trial and error.
-      </p>
-      <ul>
-        <li>Lock a WCAG 2.2 ratio (3:1 / 4.5:1 / 7:1) or an experimental APCA Lc target; the untouched side re-pins itself as you explore hue and saturation.</li>
-        <li>Check any pair against white, black, or a custom color — AA/AAA badges plus APCA Lc and font-size verdicts. Opacity-aware: contrast is measured on the composited (alpha-blended) result.</li>
-        <li>Build an accessible palette, then generate an OKLCH tonal scale (50–950) and ready-made light &amp; dark themes with Material-3-style semantic roles (surfaces, accent, status colors).</li>
-        <li>Preview a theme on a realistic page mock and component gallery, and simulate protanopia / deuteranopia / tritanopia (color blindness) across the whole UI.</li>
-        <li>Export CSS variables, a Tailwind v4 theme, a shadcn/ui theme, or W3C design tokens (DTCG JSON) — OKLCH or hex, with alpha; share your exact state via a URL.</li>
-      </ul>
-      <h3>Common questions</h3>
-      <p><strong>How do I check color contrast for WCAG 2.2 AA and AAA?</strong><br>
-        Pick two colors and read the live ratio with AA/AAA badges — 4.5:1 for normal text, 3:1 for large text and UI components, 7:1 for AAA — against white, black, or a custom color. Set a target and the contrast lock holds it while you explore.</p>
-      <p><strong>What is APCA, and how does it differ from WCAG 2.2 contrast?</strong><br>
-        APCA (the WCAG 3 working-draft method) scores perceptual lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard.</p>
-      <p><strong>Which contrast ratio do I need?</strong><br>
-        WCAG 2.2 AA requires 4.5:1 for normal text and 3:1 for large text and UI components; AAA requires 7:1. Lock any of these and the wheel keeps every reachable hue at or above it.</p>
-      <p><strong>Can I check contrast for semi-transparent (opacity) colors?</strong><br>
-        Yes. Set opacity on any color and contrast is measured on the composited (alpha-blended) result — over its background or a configurable page underlay — so the ratio and APCA Lc reflect what is actually visible.</p>
-      <p><strong>Can I simulate color blindness?</strong><br>
-        Yes — protanopia, deuteranopia and tritanopia are simulated across the entire interface, including the wheel, palette, generated themes and previews.</p>
-      <p><strong>How do I export my palette or theme to CSS, Tailwind, shadcn or design tokens?</strong><br>
-        Generate a tonal scale (50–950) plus light and dark themes, then export CSS custom properties, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or W3C design tokens (DTCG JSON) — in OKLCH or hex, with alpha.</p>
-      <p>Keyboard shortcuts: press <strong>?</strong> at any time to open the full list.</p>
-      <p class="about-fineprint">
-        WCAG 2.1/2.2 AA is the level referenced by the ADA and the European Accessibility Act; APCA
-        is an experimental, forward-looking option. Runs entirely in your browser — no account, no
-        upload. Provided “as is”, without warranty; verify independently — not a substitute for
-        professional accessibility auditing.
-      </p>
-      <p class="about-fineprint"><a href="#licenses" data-licenses-open>Licenses</a> — the font, icons and algorithm used in this app</p>
-    </div>
-  </details>
-</section>
-
-<!-- On wide screens the "What is this?" trigger opens this modal instead of
-     expanding inline (the .about-body node is moved in here and back). Narrow
-     screens keep the inline <details>. -->
+<!-- Modals (src/main.js, "Info and Licenses"): opened by the links marked data-modal-open and by
+     the addresses /#info and /#licenses. Info: what the app is, and the FAQ. -->
 <div class="about-modal" id="about-modal" hidden>
-  <div class="about-modal-backdrop" data-about-close></div>
+  <div class="about-modal-backdrop" data-modal-close></div>
   <div class="about-modal-panel" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
-    <button class="about-modal-close" type="button" aria-label="Close" data-about-close>&times;</button>
+    <button class="about-modal-close" type="button" aria-label="Close" data-modal-close>&times;</button>
     <div class="about-modal-head">
       <h2 class="about-modal-title" id="about-modal-title">What is this?</h2>
       <p class="about-modal-subtitle">A color wheel with locked WCAG &amp; APCA contrast</p>
     </div>
     <div class="about-modal-scroll">
-      <div class="about-modal-content" id="about-modal-content"></div>
+      <div class="about-body">
+        <p>
+          <strong>Relative Luminous Color Picker</strong> is a free, private <strong>accessible color
+          picker</strong> and <strong>WCAG 2.2 / APCA contrast checker</strong> built on a luminance-locked
+          color wheel. Every color on the wheel shares one relative luminance, so once you lock a contrast
+          target the pair can't fall below it — accessible color <strong>by construction</strong>, not by
+          trial and error.
+        </p>
+        <ul>
+          <li>Lock a WCAG 2.2 ratio (3:1 / 4.5:1 / 7:1) or an experimental APCA Lc target; the untouched side re-pins itself as you explore hue and saturation.</li>
+          <li>Check any pair against white, black, or a custom color — AA/AAA badges plus APCA Lc and font-size verdicts. Opacity-aware: contrast is measured on the composited (alpha-blended) result.</li>
+          <li>Build an accessible palette, then generate an OKLCH tonal scale (50–950) and ready-made light &amp; dark themes with Material-3-style semantic roles (surfaces, accent, status colors).</li>
+          <li>Preview a theme on a realistic page mock and component gallery, and simulate protanopia / deuteranopia / tritanopia (color blindness) across the whole UI.</li>
+          <li>Export CSS variables, a Tailwind v4 theme, a shadcn/ui theme, or W3C design tokens (DTCG JSON) — OKLCH or hex, with alpha; share your exact state via a URL.</li>
+        </ul>
+        <h3>Common questions</h3>
+        <p><strong>How do I check color contrast for WCAG 2.2 AA and AAA?</strong><br>
+          Pick two colors and read the live ratio with AA/AAA badges — 4.5:1 for normal text, 3:1 for large text and UI components, 7:1 for AAA — against white, black, or a custom color. Set a target and the contrast lock holds it while you explore.</p>
+        <p><strong>What is APCA, and how does it differ from WCAG 2.2 contrast?</strong><br>
+          APCA (the WCAG 3 working-draft method) scores perceptual lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard.</p>
+        <p><strong>Which contrast ratio do I need?</strong><br>
+          WCAG 2.2 AA requires 4.5:1 for normal text and 3:1 for large text and UI components; AAA requires 7:1. Lock any of these and the wheel keeps every reachable hue at or above it.</p>
+        <p><strong>Can I check contrast for semi-transparent (opacity) colors?</strong><br>
+          Yes. Set opacity on any color and contrast is measured on the composited (alpha-blended) result — over its background or a configurable page underlay — so the ratio and APCA Lc reflect what is actually visible.</p>
+        <p><strong>Can I simulate color blindness?</strong><br>
+          Yes — protanopia, deuteranopia and tritanopia are simulated across the entire interface, including the wheel, palette, generated themes and previews.</p>
+        <p><strong>How do I export my palette or theme to CSS, Tailwind, shadcn or design tokens?</strong><br>
+          Generate a tonal scale (50–950) plus light and dark themes, then export CSS custom properties, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or W3C design tokens (DTCG JSON) — in OKLCH or hex, with alpha.</p>
+        <p>Keyboard shortcuts: press <strong>?</strong> at any time to open the full list.</p>
+        <p class="about-fineprint">
+          WCAG 2.1/2.2 AA is the level referenced by the ADA and the European Accessibility Act; APCA
+          is an experimental, forward-looking option. Runs entirely in your browser — no account, no
+          upload. Provided “as is”, without warranty; verify independently — not a substitute for
+          professional accessibility auditing.
+        </p>
+        <p class="about-fineprint"><a href="#licenses" data-modal-open="licenses-modal">Licenses</a> — the font, icons and algorithm used in this app</p>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- Licenses: opened by the links marked data-licenses-open, and by the address /#licenses. -->
 <div class="about-modal" id="licenses-modal" hidden>
-  <div class="about-modal-backdrop" data-licenses-close></div>
+  <div class="about-modal-backdrop" data-modal-close></div>
   <div class="about-modal-panel" role="dialog" aria-modal="true" aria-labelledby="licenses-modal-title">
-    <button class="about-modal-close" type="button" aria-label="Close" data-licenses-close>&times;</button>
+    <button class="about-modal-close" type="button" aria-label="Close" data-modal-close>&times;</button>
     <div class="about-modal-head">
       <h2 class="about-modal-title" id="licenses-modal-title">Licenses</h2>
     </div>
@@ -856,7 +847,7 @@
   </div>
 </div>
 
-<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="#licenses" data-licenses-open>Licenses</a></footer>
+<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="#licenses" data-modal-open="licenses-modal">Licenses</a> · <a href="#info" data-modal-open="about-modal">Info</a></footer>
 
 </div>
 

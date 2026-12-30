@@ -4005,117 +4005,52 @@ function downloadExport(format) {
   syncExportColorFmtButtons();
 }
 
-// ─── "What is this?" — modal on wide screens, inline <details> on narrow ──────
-// Wide viewports leave the 720px prose column stranded beside a wide, empty
-// section, so there the trigger opens a centered modal instead. The real
-// .about-body node is moved into the modal (never duplicated — keeps a single
-// copy for SEO) and moved back on close. Narrow screens keep the inline expand.
+// ─── Info and Licenses — modals opened from the footer ───────────────────────
+// Any [data-modal-open="<modal id>"] link opens its modal, and so does the
+// link's address (/#info, /#licenses). One is open at a time: a link inside a
+// modal swaps it for the other.
 {
-  const section = document.querySelector('.about');
-  const details = section && section.querySelector('details');
-  const summary = section && section.querySelector('summary');
-  const body    = section && section.querySelector('.about-body');
-  const modal   = document.getElementById('about-modal');
-  const content = document.getElementById('about-modal-content');
-  if (details && summary && body && modal && content) {
-    const wide = window.matchMedia('(min-width: 861px)'); // match the app's desktop/mobile breakpoint
-    let lastFocus = null, openViaKeyboard = false;
-
-    // Mark every sibling of the modal inert while it's open, so keyboard/AT focus
-    // can't wander behind it (a focus trap without a manual key loop — the modern
-    // primitive). Background scroll is already frozen via .about-modal-open.
-    const setBackgroundInert = on => {
-      for (const el of modal.parentElement.children) if (el !== modal) el.inert = on;
-    };
-    const openModal = () => {
-      details.open = false;          // keep the inline copy collapsed
-      content.appendChild(body);     // move the node in (no duplicate text)
-      modal.hidden = false;
-      document.body.classList.add('about-modal-open');
-      setBackgroundInert(true);
-      lastFocus = document.activeElement;
-      modal.querySelector('.about-modal-close').focus();
-    };
-    const closeModal = () => {
-      if (modal.hidden) return;
-      modal.hidden = true;
-      document.body.classList.remove('about-modal-open');
-      setBackgroundInert(false);
-      details.appendChild(body);     // return the node to <details>
-      // Return focus to the trigger ONLY for keyboard opens. Restoring it after a MOUSE open
-      // leaves the summary focused, and the next keypress (e.g. [) flips :focus-visible on, drawing
-      // a stray ring around the "What is this?" bar. Mouse opens just drop focus to the body.
-      if (openViaKeyboard) { if (lastFocus && lastFocus.focus) lastFocus.focus(); else summary.focus(); }
-      else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      openViaKeyboard = false;
-    };
-
-    summary.addEventListener('click', e => {
-      if (!wide.matches) return;     // narrow: let <details> toggle inline
+  let current = null, returnTo = null;
+  // Every sibling of the open modal is inert, so keyboard/AT focus can't wander
+  // behind it (a focus trap without a manual key loop — the modern primitive).
+  // Background scroll is frozen via .about-modal-open.
+  const show = modal => {
+    current = modal;
+    for (const m of document.querySelectorAll('.about-modal')) /** @type {HTMLElement} */ (m).hidden = m !== modal;
+    document.body.classList.toggle('about-modal-open', !!modal);
+    for (const el of document.getElementById('about-modal').parentElement.children) /** @type {HTMLElement} */ (el).inert = !!modal && el !== modal;
+    if (!modal) return;
+    modal.querySelector('.about-modal-scroll').scrollTop = 0;
+    modal.querySelector('.about-modal-close').focus();
+  };
+  const close = () => {
+    show(null);
+    if (location.hash === '#info' || location.hash === '#licenses') history.replaceState(history.state, '', location.pathname + location.search);
+    // Return focus to the link ONLY for keyboard opens: after a MOUSE open the next
+    // keypress would flip :focus-visible on and draw a stray ring around it.
+    if (returnTo) returnTo.focus();
+    else if (document.activeElement) /** @type {HTMLElement} */ (document.activeElement).blur();
+    returnTo = null;
+  };
+  for (const el of document.querySelectorAll('[data-modal-open]')) {
+    const link = /** @type {HTMLAnchorElement} */ (el);
+    const modal = document.getElementById(link.dataset.modalOpen);
+    link.addEventListener('click', e => {
       e.preventDefault();
-      openViaKeyboard = e.detail === 0; // Enter/Space activation synthesises a click with detail 0
-      openModal();
+      // Enter/Space activation synthesises a click with detail 0. A swap keeps the link that opened the first modal.
+      if (!current) returnTo = e.detail === 0 ? link : null;
+      show(modal);
     });
-    modal.addEventListener('click', e => {
-      if (/** @type {HTMLElement} */ (e.target).hasAttribute('data-about-close')) closeModal();
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !modal.hidden) closeModal();
-    });
-    // Keep the two presentations consistent when the viewport crosses the breakpoint.
-    const onChange = () => {
-      if (wide.matches) { if (details.open) openModal(); }  // inline → modal
-      else if (!modal.hidden) closeModal();                 // modal → collapsed
-    };
-    if (wide.addEventListener) wide.addEventListener('change', onChange);
-    else if (wide.addListener) wide.addListener(onChange);
+    if (!current && location.hash && location.hash === link.hash) show(modal);
   }
-}
-
-// ─── Licenses modal ──────────────────────────────────────────────────────────
-// Shares the look of the "What is this?" modal, at every width. Its links sit in
-// the footer and in that modal; opened from there, it takes that modal's place.
-{
-  const modal = document.getElementById('licenses-modal');
-  const about = document.getElementById('about-modal');
-  if (modal) {
-    let returnTo = null;
-    const setOpen = on => {
-      modal.hidden = !on;
-      document.body.classList.toggle('about-modal-open', on);
-      for (const el of modal.parentElement.children) if (el !== modal) el.inert = on;
-    };
-    const open = () => {
-      const close = about && !about.hidden && about.querySelector('.about-modal-close');
-      if (close) close.click();
-      setOpen(true);
-      modal.querySelector('.about-modal-scroll').scrollTop = 0;
-      modal.querySelector('.about-modal-close').focus();
-    };
-    const close = () => {
-      if (modal.hidden) return;
-      setOpen(false);
-      if (location.hash === '#licenses') history.replaceState(history.state, '', location.pathname + location.search);
-      // Focus returns to the link for keyboard opens only, as in the modal above.
-      if (returnTo && returnTo.getClientRects().length) returnTo.focus();
-      else if (document.activeElement) /** @type {HTMLElement} */ (document.activeElement).blur();
-      returnTo = null;
-    };
-    for (const link of document.querySelectorAll('[data-licenses-open]')) link.addEventListener('click', e => {
-      e.preventDefault();
-      returnTo = /** @type {MouseEvent} */ (e).detail === 0 ? link : null;
-      open();
-    });
-    modal.addEventListener('click', e => {
-      if (/** @type {HTMLElement} */ (e.target).hasAttribute('data-licenses-close')) close();
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || modal.hidden) return;
-      close();
-      e.stopImmediatePropagation(); // the app's own Escape would also close what is behind
-    });
-    if (location.hash === '#licenses') open();
-  }
+  document.addEventListener('click', e => {
+    if (current && /** @type {HTMLElement} */ (e.target).hasAttribute('data-modal-close')) close();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !current) return;
+    close();
+    e.stopImmediatePropagation(); // the app's own Escape would also close what is behind
+  });
 }
 
 // ─── Color-vision-deficiency simulation ───────────────────────────────────────
@@ -8142,8 +8077,6 @@ function showCvdSnack(text) {
 
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      const modal = document.getElementById('about-modal');
-      if (modal && !modal.hidden) return;                     // About modal: its own Escape handler
       if (_scaleImportEl) return;                             // Scale-import popper: its own Escape handler
       if (_helpOpen)                { hideShortcutHelp();                          e.preventDefault(); return; }
       if (_ceIdx !== null)          { cancelChipEditor();                          e.preventDefault(); return; } // Esc = discard edits

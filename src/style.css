@@ -1824,32 +1824,12 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
   transition: opacity var(--dur-base);
 }
 @media (hover: hover) { .palette-chip-remove:hover { opacity: 1; } }
-/* ── About section ──────────────────────────────────────────────────────────── */
-.about {
-  width: 100%;
-}
-.about summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: var(--fs-md);
-  letter-spacing: var(--ls-6);
-  text-transform: uppercase;
-  padding: var(--space-6) 0;
-  transition: color var(--dur-base);
-}
-@media (hover: hover) { .about summary:hover { color: var(--text); } }
-.about summary h2 {
-  display: inline;
-  font-size: inherit;
-  font-weight: normal;
-  letter-spacing: inherit;
-}
+/* ── Info ───────────────────────────────────────────────────────────────────── */
 .about-body {
-  max-width: 720px;
-  padding: var(--space-8) 0 var(--space-10);
   display: flex;
   flex-direction: column;
   gap: var(--space-9);
+  padding-bottom: var(--space-10);
   font-size: var(--fs-lg);
   line-height: var(--lh-relaxed);
   color: var(--text);
@@ -1910,17 +1890,7 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
   -webkit-hyphens: none;
   word-break: break-word;
 }
-/* Mobile (single-column, matching the app's 861px breakpoint): the inline About
-   spans the full content width. Desktop widths open the reading modal instead (see
-   the JS at "What is this?"), so the 720px cap above only applies to the no-JS
-   desktop fallback. */
-@media (max-width: 860px) {
-  .about-body { max-width: none; }
-}
-
-/* On wide screens the About opens as a centered reading modal (JS moves the
-   .about-body in here) so the copy isn't a narrow column stranded to the left
-   of a wide, empty section. */
+/* Info and Licenses open as centered reading modals, at every width. */
 .about-modal[hidden] { display: none; }
 .about-modal {
   position: fixed;
@@ -1956,8 +1926,7 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
   box-shadow: var(--shadow-xl);
   animation: about-modal-pop var(--dur-slow) ease;
 }
-/* Fixed title header — the moved-in .about-body carries no heading of its own,
-   so the modal gets its own title (the summary's heading stays on the page). */
+/* Fixed title header */
 .about-modal-head {
   flex: 0 0 auto;
   /* right padding clears the floating close button */
@@ -1988,8 +1957,7 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
 }
 @keyframes about-modal-fade { from { opacity: 0; } }
 @keyframes about-modal-pop { from { opacity: 0; transform: translateY(8px) scale(0.99); } }
-.about-modal-panel .about-body { max-width: none; padding-top: 0; }
-/* Minimal close button — shared by the What-is-this modal and the ? cheat-sheet. A thin,
+/* Minimal close button — shared by the Info and Licenses modals and the ? cheat-sheet. A thin,
    CSS-drawn × in the muted colour that simply brightens on hover; no filled hit-area box
    (that read as heavy against the app's restrained dark chrome). */
 .about-modal-close, .kbd-help-close {
@@ -2227,7 +2195,7 @@ body.about-modal-open { overflow: hidden; }
 .lp-states { display: flex; gap: var(--space-5); margin-top: var(--space-8); }
 .lp-state-chip { font-size: var(--fs-2xs); font-weight: 600; padding: var(--space-3) var(--space-8); border-radius: var(--r-md); letter-spacing: var(--ls-1); }
 
-/* ── Keyboard-shortcut cheat-sheet (opened with ?) — matches the About ("What is this?") modal:
+/* ── Keyboard-shortcut cheat-sheet (opened with ?) — matches the Info modal:
       same --ground shell, header rule and title scale, the same fade-in backdrop + pop panel, and
       a SMOOTH backdrop blur — the dark tint AND the blur ramp up together over --dur-slow instead
       of the blur snapping on. ── */
