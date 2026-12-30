@@ -101,7 +101,7 @@
     "applicationCategory": "DesignApplication",
     "applicationSubCategory": "Accessibility Tool",
     "operatingSystem": "Web",
-    "softwareVersion": "2.12.18",
+    "softwareVersion": "2.12.19",
     "browserRequirements": "Requires JavaScript and WebGL",
     "inLanguage": "en",
     "isAccessibleForFree": true,
@@ -201,7 +201,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.12.18</span>
+    <span class="app-version">ver. 2.12.19</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
@@ -781,7 +781,7 @@
         upload. Provided “as is”, without warranty; verify independently — not a substitute for
         professional accessibility auditing.
       </p>
-      <p class="about-fineprint"><a href="/licenses.html">Licenses</a> — the font, icons and algorithm used in this app</p>
+      <p class="about-fineprint"><a href="#licenses" data-licenses-open>Licenses</a> — the font, icons and algorithm used in this app</p>
     </div>
   </details>
 </section>
@@ -803,7 +803,60 @@
   </div>
 </div>
 
-<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="/licenses.html">Licenses</a></footer>
+<!-- Licenses: opened by the links marked data-licenses-open, and by the address /#licenses. -->
+<div class="about-modal" id="licenses-modal" hidden>
+  <div class="about-modal-backdrop" data-licenses-close></div>
+  <div class="about-modal-panel" role="dialog" aria-modal="true" aria-labelledby="licenses-modal-title">
+    <button class="about-modal-close" type="button" aria-label="Close" data-licenses-close>&times;</button>
+    <div class="about-modal-head">
+      <h2 class="about-modal-title" id="licenses-modal-title">Licenses</h2>
+    </div>
+    <div class="about-modal-scroll licenses" tabindex="-1">
+        <p>
+          Relative Luminous Color Picker is open source under the
+          <a href="https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>.
+          It is built with the font, icons and algorithm below. Each one remains under its own license. The
+          <a href="/THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener noreferrer">full license texts</a> include the copyright notices.
+        </p>
+        <p>
+          The name, logo and icon of this app are not covered by the MIT License. See the
+          <a href="https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/TRADEMARKS.md" target="_blank" rel="noopener noreferrer">name and logo policy</a>.
+        </p>
+        <h3>Fonts</h3>
+        <ul class="license-list">
+          <li>
+            <span class="license-name"><a href="https://fonts.google.com/specimen/NATS" target="_blank" rel="noopener noreferrer">NATS</a></span>
+            <span>App interface</span>
+            <span class="license-id">OFL-1.1</span>
+          </li>
+        </ul>
+        <h3>Icons</h3>
+        <ul class="license-list">
+          <li>
+            <span class="license-name"><a href="https://heroicons.com" target="_blank" rel="noopener noreferrer">Heroicons</a></span>
+            <span>Interface icons (some modified)</span>
+            <span class="license-id">MIT</span>
+          </li>
+        </ul>
+        <h3>Algorithms</h3>
+        <ul class="license-list">
+          <li>
+            <span class="license-name"><a href="https://github.com/Myndex/apca-w3" target="_blank" rel="noopener noreferrer">APCA-W3</a><span class="license-version">0.0.98G-4g</span></span>
+            <span>APCA contrast math and font lookup table, ported to JavaScript</span>
+            <span class="license-id"><a href="https://github.com/Myndex/apca-w3/blob/master/LICENSE.md" target="_blank" rel="noopener noreferrer">W3 License</a></span>
+          </li>
+        </ul>
+        <h3>Trademarks</h3>
+        <p>
+          X, Pinterest, LINE and Figma logos are trademarks of their respective owners, used only to identify
+          share destinations and the Figma plugin. “APCA” is a trademark of Myndex Research. No affiliation
+          with or endorsement by any of them is implied.
+        </p>
+    </div>
+  </div>
+</div>
+
+<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="#licenses" data-licenses-open>Licenses</a></footer>
 
 </div>
 

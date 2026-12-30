@@ -1875,17 +1875,14 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
 /* Standards note + disclaimer, set quiet and small so the essentials read first. */
 .about-fineprint { font-size: var(--fs-md); color: var(--muted); }
 .about-fineprint a { color: inherit; }
-/* licenses.html: name · use · license id */
-.licenses { max-width: 720px; margin: 0 auto; padding: var(--space-10) var(--space-13) var(--space-14); font-size: var(--fs-lg); line-height: var(--lh-relaxed); }
+/* Licenses modal: name · use · license id */
+.licenses { font-size: var(--fs-lg); line-height: var(--lh-relaxed); }
 .licenses a { color: var(--text); text-underline-offset: 0.2em; }
-.licenses a.wordmark { color: var(--muted); text-decoration: none; }
 .licenses a:hover { opacity: 0.7; }
-.licenses h1 { margin: var(--space-14) 0 var(--space-9); font-size: var(--fs-2xl); font-weight: normal; line-height: var(--lh-snug); }
-.licenses h2 { margin: var(--space-14) 0 var(--space-6); font-size: var(--fs-xl); font-weight: normal; }
+.licenses h3 { margin: var(--space-14) 0 var(--space-5); font-size: var(--fs-xl); font-weight: normal; }
 .licenses p,
 .license-list { color: color-mix(in srgb, var(--text) 74%, var(--ground)); }
 .licenses p + p { margin-top: var(--space-9); }
-.licenses .licenses-back { margin-top: var(--space-14); }
 .license-list { list-style: none; }
 .license-list li {
   display: grid; grid-template-columns: 5fr 7fr 3fr; gap: var(--space-3) var(--space-11);

@@ -4072,6 +4072,52 @@ function downloadExport(format) {
   }
 }
 
+// ─── Licenses modal ──────────────────────────────────────────────────────────
+// Shares the look of the "What is this?" modal, at every width. Its links sit in
+// the footer and in that modal; opened from there, it takes that modal's place.
+{
+  const modal = document.getElementById('licenses-modal');
+  const about = document.getElementById('about-modal');
+  if (modal) {
+    let returnTo = null;
+    const setOpen = on => {
+      modal.hidden = !on;
+      document.body.classList.toggle('about-modal-open', on);
+      for (const el of modal.parentElement.children) if (el !== modal) el.inert = on;
+    };
+    const open = () => {
+      const close = about && !about.hidden && about.querySelector('.about-modal-close');
+      if (close) close.click();
+      setOpen(true);
+      modal.querySelector('.about-modal-scroll').scrollTop = 0;
+      modal.querySelector('.about-modal-close').focus();
+    };
+    const close = () => {
+      if (modal.hidden) return;
+      setOpen(false);
+      if (location.hash === '#licenses') history.replaceState(history.state, '', location.pathname + location.search);
+      // Focus returns to the link for keyboard opens only, as in the modal above.
+      if (returnTo && returnTo.getClientRects().length) returnTo.focus();
+      else if (document.activeElement) /** @type {HTMLElement} */ (document.activeElement).blur();
+      returnTo = null;
+    };
+    for (const link of document.querySelectorAll('[data-licenses-open]')) link.addEventListener('click', e => {
+      e.preventDefault();
+      returnTo = /** @type {MouseEvent} */ (e).detail === 0 ? link : null;
+      open();
+    });
+    modal.addEventListener('click', e => {
+      if (/** @type {HTMLElement} */ (e.target).hasAttribute('data-licenses-close')) close();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || modal.hidden) return;
+      close();
+      e.stopImmediatePropagation(); // the app's own Escape would also close what is behind
+    });
+    if (location.hash === '#licenses') open();
+  }
+}
+
 // ─── Color-vision-deficiency simulation ───────────────────────────────────────
 // The whole app is simulated by transforming every color the app itself renders
 // (cvdTransform* + the wheel shader) — see the note above cvdTransformRgb for why
