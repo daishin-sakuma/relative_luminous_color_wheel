@@ -101,7 +101,7 @@
     "applicationCategory": "DesignApplication",
     "applicationSubCategory": "Accessibility Tool",
     "operatingSystem": "Web",
-    "softwareVersion": "2.13.0-beta.38",
+    "softwareVersion": "2.13.0-beta.39",
     "browserRequirements": "Requires JavaScript and WebGL",
     "inLanguage": "en",
     "isAccessibleForFree": true,
@@ -127,7 +127,7 @@
       "APCA reverse lookup: choose a font size and weight and lock the contrast to the exact Lc that font needs",
       "Per-color opacity on the main text, custom background, and every saved palette color, with the alpha control placed alongside luminance because opacity — unlike hue and saturation — changes contrast",
       "Composited (alpha-blended) contrast checking: translucent colors are blended over their background before the WCAG ratio and APCA Lc are measured, and a see-through background composites over a configurable page underlay color set in Preferences",
-      "WCAG and APCA contrast locks that hold the visible, composited contrast at any opacity — landing on the closest achievable pair and flagging when a target is physically unreachable at the chosen opacity",
+      "WCAG and APCA contrast locks that hold the visible, composited contrast at any opacity for every hue and saturation on the wheel (the pair is pinned for the worst-blending hue) — landing on the closest achievable pair and flagging when a target is physically unreachable at the chosen opacity",
       "Opacity preserved through export: 8-digit #RRGGBBAA hex, rgba() and oklch() with an alpha channel, and alpha-ready design tokens; hex inputs accept 3/4/6/8-digit shorthand",
       "Accessible color scheme and dark-mode palette builder",
       "HSL, RGBA (with alpha percentage) and HEX color values",
@@ -201,7 +201,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.13.0-beta.38</span>
+    <span class="app-version">ver. 2.13.0-beta.39</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
