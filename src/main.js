@@ -343,28 +343,20 @@ function findLightness(h, s, target) {
  * while sweeping hue/sat. Biasing the rounding away from the compared side
  * keeps the achieved contrast at-or-above the continuous target instead.
  */
-function findLightnessBiased(h, s, target, dir, alpha, overRgb) {
-  const translucent = alpha != null && alpha < 0.9995 && overRgb;
-  // lumAt(l): the mode-aware luminance (WCAG relLum / APCA Ys) of the rendered — and, when
-  // translucent, sRGB-composited over overRgb — 8-bit color, i.e. the actual on-screen pixel.
-  // tgt: the target in that same (composited) space. The RGB composite drifts with hue (unlike
-  // the hue-invariant gray-space anchor the lock holds), so biasing the OPAQUE luminance alone
-  // let the composited contrast dip below the floor on a hue/sat sweep — biasing on the
-  // composite closes that gap. Opaque colors take the plain luminance path.
-  const lumAt = translucent
-    ? l => wheelLum(...compositeRgb(hslToRgb(h, s, l), alpha, overRgb))
-    : l => wheelLum(...hslToRgb(h, s, l));
-  const tgt = translucent
-    ? (contrastLockMode === 'apca' ? compositeYs : compositeRelLum)(target, alpha, wheelLum(...overRgb))
-    : target;
-  // Bisect the lightness whose (composited) luminance ≈ tgt; endpoints (black/white) are exact.
+function findLightnessBiased(h, s, target, dir) {
+  // lumAt(l): the mode-aware luminance (WCAG relLum / APCA Ys) of the 8-bit colour ITSELF. A
+  // translucent colour is solved exactly like an opaque one — its own luminance is the target,
+  // whatever it will be shown over (see selectedRgbAt for how opacity is handled).
+  const lumAt = l => wheelLum(...hslToRgb(h, s, l));
+  const tgt = target;
+  // Bisect the lightness whose luminance ≈ tgt; endpoints (black/white) are exact.
   let l;
   if (tgt >= lumAt(1)) l = 1;
   else if (tgt <= lumAt(0)) l = 0;
   else { let lo = 0, hi = 1; for (let i = 0; i < 22; i++) { const m = (lo + hi) * 0.5; if (lumAt(m) < tgt) lo = m; else hi = m; } l = hi; } // hi is the ≥tgt side (not the step-straddling midpoint) — see findLightness
   if (!dir) return l;
-  // Nudge so the QUANTIZED (composited) luminance is on the dir side of the target — 8-bit
-  // rounding otherwise scatters it with a hue-dependent sign, dipping the contrast.
+  // Nudge so the QUANTIZED luminance is on the dir side of the target — 8-bit rounding
+  // otherwise scatters it with a hue-dependent sign, dipping the contrast.
   const STEP = 1 / 512;
   for (let i = 0; i < 12; i++) {
     if (dir > 0 ? lumAt(l) >= tgt : lumAt(l) <= tgt) break;
@@ -375,18 +367,47 @@ function findLightnessBiased(h, s, target, dir, alpha, overRgb) {
   return l;
 }
 
-/** The rendered selected (wheel) color: quantization biased away from the custom background's
-    luminance so the fg:bg contrast never dips below what the continuous target promises, for
-    any hue/sat. When the wheel color is translucent it's biased on its sRGB composite over the
-    effective background (bg over the page underlay), so the COMPOSITED contrast holds too. */
+/** The rendered selected (wheel) colour: the colour AT the target luminance for this hue/sat —
+    opaque or translucent alike, so what the sliders say is what is shown on the wheel, saved to
+    the palette and exported, whatever background it is currently compared with. Only the 8-bit
+    rounding is biased (away from the background's luminance), so the fg:bg contrast never dips
+    below what the continuous target promises. */
 function selectedRgbBiased() { return selectedRgbAt(targetLum); }
 /** The same colour as it would render at luminance `lum` (the lock uses it to ask "would the
     wheel colour change if I pinned it there?" — so it must share selectedRgbBiased's math). */
 function selectedRgbAt(lum) {
   const effBg = effBgRgb([cR, cG, cB], cAlpha);        // what the text actually composites over
   const dir = Math.sign(lum - wheelLum(...effBg));
-  const over = selAlpha < 0.9995 ? effBg : null;
-  return hslToRgb(selHue, selSat, findLightnessBiased(selHue, selSat, lum, dir, selAlpha, over));
+  let l = findLightnessBiased(selHue, selSat, lum, dir);
+  let rgb = hslToRgb(selHue, selSat, l);
+  // Translucent text under a met lock. The lock pinned the pair so the CONTINUOUS blend clears
+  // the target at every hue/sat (worstWheelContrast); two 8-bit roundings (this colour, then
+  // its blend) can still land the pixels a hair under it. Step the lightness away from the
+  // background — a fraction of an RGB level — until the rendered blend clears the target too.
+  // If a few steps don't do it the pair isn't at the boundary for rounding reasons: keep the
+  // exact colour rather than drift.
+  const T = selAlpha < 0.9995 && _contrastLockMet ? activeContrastTarget() : 0;
+  if (T > 0) {
+    const need = T - (contrastLockMode === 'apca' ? 0.5 : 0.005); // the solver's own "reached" tolerance
+    const rendered = c => renderedLockMetric(compositeRgb(c, selAlpha, effBg), effBg);
+    if (rendered(rgb) < need) {
+      const blend = compositeRgb(rgb, selAlpha, effBg);
+      const away = Math.sign(wheelLum(...blend) - wheelLum(...effBg)) || dir || 1;
+      let l2 = l;
+      for (let i = 0; i < 6; i++) {
+        l2 = Math.max(0, Math.min(1, l2 + away / 512));
+        const c = hslToRgb(selHue, selSat, l2);
+        if (rendered(c) >= need) { rgb = c; break; }
+      }
+    }
+  }
+  return rgb;
+}
+/** The active lock metric of two OPAQUE 8-bit colours as rendered: WCAG ratio, or APCA |Lc|. */
+function renderedLockMetric(textRgb, bgRgb) {
+  return contrastLockMode === 'apca'
+    ? Math.abs(apcaLc(textRgb, bgRgb))
+    : contrastRatio(relativeLuminance(...textRgb), relativeLuminance(...bgRgb));
 }
 
 function toHex(r, g, b) {
@@ -455,25 +476,14 @@ function renderedContrastRatio(textHex, bgHex) {
   return contrastRatio(relativeLuminance(...t), relativeLuminance(...b));
 }
 
-// ── Hue-invariant (luminance-space) compositing for the contrast ANCHORS ─────
-// A luminance-locked colour has the same luminance at every hue, but compositing
-// it (translucent) over a background mixes RGB channels, so the composited
-// luminance would still drift with hue. For the anchor-based status we therefore
-// composite the GRAY equivalents of the held luminances — hue-invariant by
-// construction, so a Lum-picker hue/sat sweep can't shift the verdict.
+// ── Gray equivalents of a luminance ──────────────────────────────────────────
+// Used to carry a held luminance between the two metrics (WCAG relative luminance ↔ APCA Ys).
+// (Translucent colours used to be judged by blending these gray equivalents — a hue-invariant
+// stand-in for the real blend. They are now judged on the real blend: see worstWheelContrast.)
 function grayForRelLum(L) { // sRGB gray channel (0–255) with WCAG relative luminance L
   L = Math.max(0, Math.min(1, L));
   const c = L <= 0.0031308 ? L * 12.92 : 1.055 * Math.pow(L, 1 / 2.4) - 0.055;
   return c * 255;
-}
-function compositeRelLum(fgL, a, bgL) { // composited relative luminance (gray-space)
-  if (a >= 0.9995) return fgL;
-  const g = grayForRelLum(fgL) * a + grayForRelLum(bgL) * (1 - a); // 0–255 gray, non-integer
-  // The gray channel is fractional, so linearize it directly — relativeLuminance()
-  // indexes the integer LINEAR LUT (LINEAR[160.6] → undefined → NaN). For a gray the
-  // three luminance weights sum to 1, so its luminance IS the linearized channel.
-  const n = g / 255;
-  return n <= 0.04045 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
 }
 function grayForYs(ys) { return Math.pow(Math.max(0, Math.min(1, ys)), 1 / 2.4) * 255; } // APCA Ys is a plain 2.4 power
 // Convert a continuous target luminance between the WCAG-relLum and APCA-Ys metrics via its
@@ -486,11 +496,6 @@ function ysToRelLum(ys) { const n = grayForYs(ys) / 255; return n <= 0.04045 ? n
 // mode, so normalise to relative luminance on write; otherwise a value saved in APCA mode is
 // mis-read as relative luminance on reload and the restored colour drifts darker.
 function relLumOf(anchor) { return contrastLockMode === 'apca' ? ysToRelLum(anchor) : anchor; }
-function compositeYs(fgYs, a, bgYs) { // composited APCA screen luminance (gray-space)
-  if (a >= 0.9995) return fgYs;
-  const g = grayForYs(fgYs) * a + grayForYs(bgYs) * (1 - a);
-  return apcaY(g, g, g);
-}
 
 let currentCvd = '';
 
@@ -716,18 +721,14 @@ function bgLumAnchor() {
     moves only when a luminance actually changes (Lum/RGB edits, lock repins). */
 function apcaAnchorLc(tile) {
   if (contrastLockMode !== 'apca') return undefined;
-  const uY = apcaY(...underlayRgb);
-  // Composite the held Ys anchors (gray-space) so alpha lowers |Lc| without the
-  // hue-dependence of RGB compositing. Opaque → compositeYs is a no-op.
-  if (tile === 'pvw') return apcaLcYs(compositeYs(targetLum, selAlpha, 1), 1);
-  if (tile === 'pvb') return apcaLcYs(compositeYs(targetLum, selAlpha, 0), 0);
-  if (tile === 'pa') { // text = wheel on bg = custom
-    const bY = compositeYs(bgLumAnchor(), cAlpha, uY);
-    return apcaLcYs(compositeYs(targetLum, selAlpha, bY), bY);
-  }
-  // 'pb' — text = custom on bg = wheel
-  const bY = compositeYs(targetLum, selAlpha, uY);
-  return apcaLcYs(compositeYs(bgLumAnchor(), cAlpha, bY), bY);
+  // A translucent colour has no hue-invariant anchor Lc (its blend depends on the hues being
+  // blended): undefined makes the tile measure the rendered pair instead.
+  const fixedTile = tile === 'pvw' || tile === 'pvb';
+  if (selAlpha < 0.9995 || (!fixedTile && cAlpha < 0.9995)) return undefined;
+  if (tile === 'pvw') return apcaLcYs(targetLum, 1);
+  if (tile === 'pvb') return apcaLcYs(targetLum, 0);
+  if (tile === 'pa') return apcaLcYs(targetLum, bgLumAnchor()); // text = wheel on bg = custom
+  return apcaLcYs(bgLumAnchor(), targetLum);                    // 'pb' — text = custom on bg = wheel
 }
 
 
@@ -1515,11 +1516,13 @@ function updatePreviewFixed(selectedHex, selectedLum) {
     /** @type {HTMLElement} */ (document.getElementById(id)).style.color = textCss;
   }
   const onW = compositeRgb(selRgb, a, [255, 255, 255]);
-  // Text is luminance-locked, so judge from the gray-composited anchor (hue-
-  // invariant) in the anchor regime; live composite otherwise.
+  // Opaque text is luminance-locked, so judge its held anchor (hue-invariant, immune to 8-bit
+  // rounding). Translucent text is judged on the blend the tile actually shows: blending is
+  // channel-wise, so its luminance genuinely differs from hue to hue.
+  const anchored = contrastLockMode !== 'apca' && !translucent;
   renderPreviewWcag(
     /** @type {HTMLElement} */ (document.getElementById('pvw-wcag')),
-    (contrastLockMode !== 'apca' || a < 0.9995) ? compositeRelLum(targetLum, a, 1) : relativeLuminance(...onW), 1, 1,
+    anchored ? targetLum : relativeLuminance(...onW), 1, 1,
     onW, [255, 255, 255],
     apcaAnchorLc('pvw'),
   );
@@ -1537,7 +1540,7 @@ function updatePreviewFixed(selectedHex, selectedLum) {
   const onB = compositeRgb(selRgb, a, [0, 0, 0]);
   renderPreviewWcag(
     /** @type {HTMLElement} */ (document.getElementById('pvb-wcag')),
-    (contrastLockMode !== 'apca' || a < 0.9995) ? compositeRelLum(targetLum, a, 0) : relativeLuminance(...onB), 0, 0,
+    anchored ? targetLum : relativeLuminance(...onB), 0, 0,
     onB, [0, 0, 0],
     apcaAnchorLc('pvb'),
   );
@@ -1578,18 +1581,18 @@ function updatePreview(selectedHex, customHex, selectedLum, customLum) {
   paTxt.style.borderColor  = cvdTransformRgba(dotBorderA);
   paBg.style.background    = cusBgCss;
   paBg.style.borderColor   = cvdTransformRgba(dotBorderA);
-  // Anchor regime: the WCAG ratio/badges judge the HELD anchor luminances (targetLum for
-  // the wheel text, bgLumAnchor() for the custom BG — cuLum in Lum mode, the lock's solved
-  // value when locked, or the live luminance in Color/HSL mode), NOT the rendered 8-bit RGB.
-  // So a Lum-picker hue/sat sweep can't shift the verdict via quantization — matching what
-  // the (anchor-based) contrast lock pins. Used whenever the WCAG rows are shown (non-APCA)
-  // or anything is translucent; in Color/HSL mode bgLumAnchor() tracks the live luminance,
-  // so the status still changes there — as intended.
-  const useAnchor = contrastLockMode !== 'apca' || selAlpha < 0.9995 || cAlpha < 0.9995;
-  const uRel = relativeLuminance(...underlayRgb);
+  // Anchor regime (both colours OPAQUE, WCAG rows shown): the ratio/badges judge the HELD
+  // anchor luminances (targetLum for the wheel text, bgLumAnchor() for the custom BG — cuLum in
+  // Lum mode, the lock's solved value when locked, or the live luminance in Color/HSL mode),
+  // NOT the rendered 8-bit RGB. So a Lum-picker hue/sat sweep can't shift the verdict via
+  // quantization — matching what the (anchor-based) contrast lock pins. In Color/HSL mode
+  // bgLumAnchor() tracks the live luminance, so the status still changes there — as intended.
+  // As soon as either colour is translucent the tiles judge the rendered blend instead: its
+  // luminance depends on the hues being blended, which no pair of anchors can express.
+  const useAnchor = contrastLockMode !== 'apca' && selAlpha >= 0.9995 && cAlpha >= 0.9995;
   const effTextA = compositeRgb(selRgb, selAlpha, effBgCustom);
-  const effBgRelA = useAnchor ? compositeRelLum(bgLumAnchor(), cAlpha, uRel) : relativeLuminance(...effBgCustom);
-  const effTextRelA = useAnchor ? compositeRelLum(targetLum, selAlpha, effBgRelA) : relativeLuminance(...effTextA);
+  const effBgRelA = useAnchor ? bgLumAnchor() : relativeLuminance(...effBgCustom);
+  const effTextRelA = useAnchor ? targetLum : relativeLuminance(...effTextA);
   renderPreviewWcag(
     /** @type {HTMLElement} */ (document.getElementById('pa-wcag')),
     effTextRelA, effBgRelA, relativeLuminance(...effBgCustom),
@@ -1616,8 +1619,8 @@ function updatePreview(selectedHex, customHex, selectedLum, customLum) {
   const effTextB = compositeRgb(cusRgb, cAlpha, effBgSel);
   // Tile B: sel (wheel) is the BG here — always luminance-locked → held; custom is
   // the TEXT — held only in Lum mode.
-  const effBgRelB  = useAnchor ? compositeRelLum(targetLum, selAlpha, uRel) : relativeLuminance(...effBgSel);
-  const effTextRelB = useAnchor ? compositeRelLum(bgLumAnchor(), cAlpha, effBgRelB) : relativeLuminance(...effTextB);
+  const effBgRelB  = useAnchor ? targetLum : relativeLuminance(...effBgSel);
+  const effTextRelB = useAnchor ? bgLumAnchor() : relativeLuminance(...effTextB);
   renderPreviewWcag(
     /** @type {HTMLElement} */ (document.getElementById('pb-wcag')),
     effTextRelB, effBgRelB, relativeLuminance(...effBgSel),
@@ -1914,15 +1917,19 @@ let _lastTouchedSide = 'fg'; // which side the user adjusted most recently
 // only while this is true — otherwise the unreachable best-effort |Lc|/ratio would snap
 // up and read as "achieved" while the lock itself shows "can't reach …".
 let _contrastLockMet = false;
-// The contrast-relevant luminance state at the last alpha-lock pin: both sides' HELD
-// luminances, both alphas, and the underlay. When it's unchanged the alpha lock skips
-// enforcement entirely, so a hue/sat sweep in Lum mode (which holds every luminance)
-// never re-pins the free side or shifts the status — reachable or best-effort alike. A
-// real lum/alpha edit (or an HSL-mode hue/sat sweep, which moves bgLumAnchor()) changes
-// the key and re-pins. Reset to null when the lock is off/target-less so re-entry re-arms.
+// The contrast-relevant state at the last lock pin: both sides' HELD luminances, both alphas,
+// and the underlay (plus the background's actual colour once anything is translucent — see
+// lumStateKey). When it's unchanged the lock skips enforcement entirely, so a hue/sat sweep
+// on the main wheel never re-pins the free side — reachable or best-effort alike. A real
+// lum/alpha edit (or an HSL-mode hue/sat sweep, which moves bgLumAnchor()) changes the key
+// and re-pins. Reset to null when the lock is off/target-less so re-entry re-arms.
 let _lumStateKey = null;
 function lumStateKey() {
-  return `${targetLum.toFixed(6)}|${bgLumAnchor().toFixed(6)}|${selAlpha.toFixed(4)}|${cAlpha.toFixed(4)}|${underlayRgb.join(',')}`;
+  const key = `${targetLum.toFixed(6)}|${bgLumAnchor().toFixed(6)}|${selAlpha.toFixed(4)}|${cAlpha.toFixed(4)}|${underlayRgb.join(',')}`;
+  // A translucent pair is blended channel by channel, so the background's actual colour (not
+  // just its luminance) decides the contrast: a background hue/sat change must re-pin too. The
+  // MAIN picker's hue/sat stay out of the key on purpose — the lock already holds for all of them.
+  return lockHasAlpha() ? `${key}|${cR},${cG},${cB}` : key;
 }
 
 function setContrastLockError(msg, full) {
@@ -1975,8 +1982,8 @@ function applyLockAdjustment(changed, desired) {
 function lockFreeRgbAt(changed, lum) {
   if (changed === 'fg') { // free side = custom bg
     const dir = Math.sign(lum - targetLum);
-    if (customMode === 'lum') { // same translucent bias as setCustomFromLumHueSat
-      return hslToRgb(cuHue, cuSat, findLightnessBiased(cuHue, cuSat, lum, dir, cAlpha, cAlpha < 0.9995 ? underlayRgb : null));
+    if (customMode === 'lum') {
+      return hslToRgb(cuHue, cuSat, findLightnessBiased(cuHue, cuSat, lum, dir));
     }
     if (customMode === 'gray') {
       const lRaw = findLightness(0, 0, lum) * 255;
@@ -1997,26 +2004,142 @@ function lockFreeAtRgb(changed, rgb) {
 
 // ── Alpha-aware contrast lock ────────────────────────────────────────────────
 // When either side is translucent, the lock must hold the COMPOSITED (visible)
-// contrast, not the opaque one. The closed-form WCAG solve and the APCA branch
-// search both assume opaque colours, so for the translucent case we numerically
-// search the free side's underlying luminance for the point where the effective
-// contrast meets the target — mirroring how the contrast tiles composite.
+// contrast, not the opaque one. There is no closed form for that, so the free side's
+// luminance is searched numerically for the point where the contrast — as
+// effLockMetricAt defines it — meets the target.
 function lockHasAlpha() { return selAlpha < 0.9995 || cAlpha < 0.9995; }
 
-/** Composited contrast at a candidate free-side luminance, computed in the SAME
-    gray-composite luminance space as the status readouts (compositeRelLum /
-    compositeYs) — so the lock pins exactly what the badges judge (no flicker, no
-    residual gap after a Lum/Alpha drag). `lum`, targetLum and bgLumAnchor() are
-    all in wheelLum units (relative luminance in WCAG mode, Ys in APCA mode). */
+// ── Worst case over the wheel (translucent pairs) ────────────────────────────
+// Opaque colours of one luminance all have the same contrast against a background, which is
+// what lets the wheel promise "explore hue and saturation, the contrast never breaks". A
+// TRANSLUCENT colour breaks that: it is blended with the background channel by channel, so two
+// hues of the same luminance blend to DIFFERENT luminances (40 % cyan over red is far more
+// visible than 40 % red over red). The colour itself must stay what the sliders say, so the
+// promise is kept the only honest way left: the lock judges the WORST hue/saturation on the
+// wheel. Pinned there, every other choice on the wheel is at or above the target, and sweeping
+// hue/saturation needs no re-pin (the other side never moves).
+//
+// Everything here is continuous (float channels 0–1, no 8-bit rounding) so the solver sees a
+// smooth function; selectedRgbAt() absorbs the last rounding step when it renders.
+const _linSrgb = x => (x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+const _linApca = x => Math.pow(x, 2.4);
+const _LUM_W_WCAG = [0.2126, 0.7152, 0.0722], _LUM_W_APCA = [0.2126729, 0.7151522, 0.0721750];
+function lumF(c, apca) {
+  const f = apca ? _linApca : _linSrgb, w = apca ? _LUM_W_APCA : _LUM_W_WCAG;
+  return w[0] * f(c[0]) + w[1] * f(c[1]) + w[2] * f(c[2]);
+}
+/** Float colour [r,g,b] (0–1) at hue h / saturation s whose luminance — relative luminance, or
+    APCA Ys when `apca` — is `lum`: the wheel's colour before rounding. */
+function wheelColorF(h, s, lum, apca) {
+  if (lum >= 1) return [1, 1, 1];
+  if (lum <= 0) return [0, 0, 0];
+  const f = apca ? _linApca : _linSrgb, w = apca ? _LUM_W_APCA : _LUM_W_WCAG;
+  const h6 = (((h % 360) + 360) % 360) / 60, x = 1 - Math.abs(h6 % 2 - 1);
+  const p = h6 < 1 ? [1, x, 0] : h6 < 2 ? [x, 1, 0] : h6 < 3 ? [0, 1, x] : h6 < 4 ? [0, x, 1] : h6 < 5 ? [x, 0, 1] : [1, 0, x];
+  // Bisect the HSL lightness (luminance rises monotonically with it). Plain bisection on
+  // purpose: a faster false-position solve was tried and stalls on the very dark colours and
+  // at the l = 0.5 kink, which costs more accuracy than the time it saves.
+  let lo = 0, hi = 1, c = 0, m = 0;
+  for (let i = 0; i < 16; i++) {
+    const l = (lo + hi) * 0.5;
+    c = (1 - Math.abs(2 * l - 1)) * s; m = Math.max(0, l - c / 2); // max: float error can leave −1e-17, and pow(negative) is NaN
+    if (w[0] * f(m + c * p[0]) + w[1] * f(m + c * p[1]) + w[2] * f(m + c * p[2]) < lum) lo = l; else hi = l;
+  }
+  const l = (lo + hi) * 0.5;
+  c = (1 - Math.abs(2 * l - 1)) * s; m = Math.max(0, l - c / 2);
+  return [m + c * p[0], m + c * p[1], m + c * p[2]];
+}
+/** Luminance of colour T at opacity a blended over backdrop E (sRGB-space blend, as CSS does). */
+function blendLumF(T, a, E, apca) {
+  const b = 1 - a;
+  return lumF([a * T[0] + b * E[0], a * T[1] + b * E[1], a * T[2] + b * E[2]], apca);
+}
+let _ringCache = null;
+/** The DARKEST blend any wheel colour of luminance `lum` can make over E. The blend is convex
+    in the colour, so its minimum over the iso-luminance slice of the gamut lies on the slice's
+    edge — the fully saturated ring — and only that ring needs searching. It has several local
+    minima (cusps at the six hue sectors and where a colour stops darkening its pure hue and
+    starts whitening it), so the two best of a 6° scan are each refined. */
+function wheelBlendMin(lum, a, E, apca) {
+  const g = h => blendLumF(wheelColorF(h, 1, lum, apca), a, E, apca);
+  const N = 60, STEP = 360 / N, v = new Array(N);
+  // The ring's colours depend only on the luminance, which is fixed while the OTHER side is
+  // being solved (and across frames of an opacity drag) — keep the last ring.
+  if (!_ringCache || _ringCache.lum !== lum || _ringCache.apca !== apca) {
+    _ringCache = { lum, apca, cols: Array.from({ length: N }, (_, i) => wheelColorF(i * STEP, 1, lum, apca)) };
+  }
+  for (let i = 0; i < N; i++) v[i] = blendLumF(_ringCache.cols[i], a, E, apca);
+  const dips = [];
+  for (let i = 0; i < N; i++) if (v[i] <= v[(i + N - 1) % N] && v[i] <= v[(i + 1) % N]) dips.push(i);
+  dips.sort((i, j) => v[i] - v[j]);
+  let best = Infinity;
+  for (const i of dips.slice(0, 2)) {
+    let lo = (i - 1) * STEP, hi = (i + 1) * STEP;
+    for (let k = 0; k < 10; k++) { const h1 = lo + (hi - lo) / 3, h2 = hi - (hi - lo) / 3; if (g(h1) < g(h2)) hi = h2; else lo = h1; }
+    best = Math.min(best, v[i], g((lo + hi) / 2));
+  }
+  return best;
+}
+/** The LIGHTEST blend any wheel colour of luminance `lum` can make over E: a single smooth
+    peak inside the wheel (the neutral gray when E is neutral, pulled toward E's hue otherwise).
+    A coarse scan picks the hill, a shrinking pattern search climbs it. */
+function wheelBlendMax(lum, a, E, apca) {
+  const g = (h, s) => blendLumF(wheelColorF(h, s, lum, apca), a, E, apca);
+  let best = g(0, 0), bh = 0, bs = 0;
+  for (const s of [1 / 3, 2 / 3, 1]) for (let h = 0; h < 360; h += 30) { const v = g(h, s); if (v > best) { best = v; bh = h; bs = s; } }
+  let dh = 15, ds = 1 / 6;
+  for (let i = 0; i < 6; i++) {
+    for (const [eh, es] of [[dh, 0], [-dh, 0], [0, ds], [0, -ds]]) {
+      const s2 = Math.max(0, Math.min(1, bs + es)), v = g(bh + eh, s2);
+      if (v > best) { best = v; bh += eh; bs = s2; }
+    }
+    dh /= 2; ds /= 2;
+  }
+  return best;
+}
+/** The lowest contrast (WCAG ratio, or APCA |Lc|) between backdrop E and ANY wheel colour of
+    luminance `lum` shown at opacity `a` over it. The neutral gray tells which side of E the
+    wheel sits on; the worst colour is then the one whose blend comes closest to E — the darkest
+    blend when the wheel reads lighter than E, the lightest when darker. If the wheel's blends
+    straddle E, some hue is all but invisible on it: no contrast at all. */
+function worstWheelContrast(lum, a, E, apca) {
+  const Le = lumF(E, apca);
+  const ofBlend = g => (apca ? Math.abs(apcaLcYs(g, Le)) : contrastRatio(g, Le));
+  if (a >= 0.9995) return ofBlend(lum);
+  const none = apca ? 0 : 1;
+  if (blendLumF(wheelColorF(0, 0, lum, apca), a, E, apca) >= Le) {
+    const g = wheelBlendMin(lum, a, E, apca);
+    return g <= Le ? none : ofBlend(g);
+  }
+  const g = wheelBlendMax(lum, a, E, apca);
+  return g >= Le ? none : ofBlend(g);
+}
+/** The lock's metric for a translucent pair at a candidate free-side luminance: the worst case
+    over the MAIN picker's wheel (the text — luminance-locked by construction, so its hue and
+    saturation are the user's to roam), against the background's actual colour blended over the
+    page underlay. A free background keeps its own hue/saturation and takes the candidate
+    luminance; a held one is exactly the colour on screen. */
+function effLockMetricWorst(changed, lum, apca) {
+  const textLum = changed === 'fg' ? targetLum : lum;
+  const B = changed !== 'fg' ? [cR / 255, cG / 255, cB / 255]
+          : customMode === 'gray' ? wheelColorF(0, 0, lum, apca)
+          : customMode === 'lum'  ? wheelColorF(cuHue, cuSat, lum, apca)
+          :                         wheelColorF(cH, cS, lum, apca);
+  const k = cAlpha < 0.9995 ? cAlpha : 1;
+  const E = [0, 1, 2].map(i => k * B[i] + (1 - k) * underlayRgb[i] / 255);
+  return worstWheelContrast(textLum, selAlpha, E, apca);
+}
+
+/** Contrast at a candidate free-side luminance, as the lock judges it. `lum`, targetLum and
+    bgLumAnchor() are all in wheelLum units (relative luminance in WCAG mode, Ys in APCA mode).
+    Opaque pair: contrast depends on the two luminances alone, so the held anchors are compared
+    directly — exact for every hue/sat. Translucent pair: see effLockMetricWorst. */
 function effLockMetricAt(changed, lum, metric) {
   const apca = metric === 'apca';
-  const uL = apca ? apcaY(...underlayRgb) : relativeLuminance(...underlayRgb);
-  const comp = apca ? compositeYs : compositeRelLum;
+  if (lockHasAlpha()) return effLockMetricWorst(changed, lum, apca);
   const fgL = changed === 'fg' ? targetLum : lum;      // wheel = text; free when changed==='bg'
   const bgL = changed === 'fg' ? lum : bgLumAnchor();  // custom = bg;  free when changed==='fg'
-  const eb = comp(bgL, cAlpha, uL);
-  const et = comp(fgL, selAlpha, eb);
-  return apca ? Math.abs(apcaLcYs(et, eb)) : contrastRatio(et, eb);
+  return apca ? Math.abs(apcaLcYs(fgL, bgL)) : contrastRatio(fgL, bgL);
 }
 
 /** Free-side underlying luminance for the translucent lock, as {lum, reached}:
@@ -2039,7 +2162,9 @@ function solveLockAlpha(changed, metric, target) {
   // float error at exact-boundary pins (e.g. contrastRatio(1, 0.10) = 6.9999999 for a 7:1 lock).
   const EPS = metric === 'apca' ? 0.5 : 0.005;
   const f = lum => m(lum) - target;
-  const N = 256;
+  // The translucent metric searches the whole wheel per sample, so scan coarser there — the
+  // boundaries are bisected to full precision either way.
+  const N = lockHasAlpha() ? 32 : 256;
   const bounds = [];
   // bestL/M: coarse argmax (for the unreachable best-effort pin). worstL/M: coarse argmin —
   // the CROSSOVER where the two colors' contrast is minimal; the target's two solutions sit one
@@ -2052,7 +2177,7 @@ function solveLockAlpha(changed, metric, target) {
     if (ml < worstM) { worstM = ml; worstL = l; }
     if ((prevF < 0) !== (fl < 0)) { // sign change ⇒ a target-boundary between prevL and l
       let lo = prevL, hi = l;
-      for (let k = 0; k < 28; k++) { const mid = (lo + hi) / 2; if ((f(mid) < 0) === (prevF < 0)) lo = mid; else hi = mid; }
+      for (let k = 0; k < (N === 256 ? 28 : 16); k++) { const mid = (lo + hi) / 2; if ((f(mid) < 0) === (prevF < 0)) lo = mid; else hi = mid; }
       bounds.push((lo + hi) / 2);
     }
     prevL = l; prevF = fl;
@@ -2150,11 +2275,10 @@ function _enforceContrastLockInner(changed) {
   // edit — or an HSL-mode hue/sat sweep, which moves bgLumAnchor() — changes the key and
   // re-pins (the intended exception where the main picker is in HSL mode).
   if (lumStateKey() === _lumStateKey) return;
-  // Anchor-based numeric solve — for opaque OR translucent (solveLockAlpha composites over
-  // alpha, a no-op at alpha 1, and judges the HELD anchor luminances, not the rendered 8-bit
-  // RGB). It pins the free side's anchor so the ANCHOR pair meets R exactly and every
-  // reachable hue/sat (which shares that anchor luminance) meets it too; best-effort
-  // maximise when R is unreachable at this luminance/opacity.
+  // Numeric solve on the HELD luminances, not the rendered 8-bit RGB. Opaque: it pins the free
+  // side's anchor so the anchor pair meets R exactly, and every hue/sat (which shares that
+  // luminance) meets it too. Translucent: the metric is the worst hue/sat on the main wheel, so
+  // the same holds there. Best-effort maximise when R is unreachable at this luminance/opacity.
   const sol = solveLockAlpha(changed, 'wcag', R);
   _contrastLockMet = sol.reached;
   applyLockAlpha(changed, sol.lum);
@@ -2716,11 +2840,10 @@ function setCustomFromLumHueSat(lum, hue, sat) {
   cuHue = ((hue % 360) + 360) % 360;
   cuSat = Math.max(0, Math.min(1, sat));
   // Quantization biased away from the wheel side's target luminance — the mirror of
-  // selectedRgbBiased(), so hue/sat sweeps in Lum mode can't dip the contrast. Translucent →
-  // bias on the bg's sRGB composite over the page underlay (its actual on-screen pixel), so the
-  // composited contrast holds across the sweep too.
-  const over = cAlpha < 0.9995 ? underlayRgb : null;
-  const l = findLightnessBiased(cuHue, cuSat, cuLum, Math.sign(cuLum - targetLum), cAlpha, over);
+  // selectedRgbBiased(), so hue/sat sweeps in Lum mode can't dip the contrast. A translucent
+  // background is solved the same way (its OWN luminance is cuLum); what it looks like over the
+  // page underlay is measured where contrast is judged, never folded back into the colour.
+  const l = findLightnessBiased(cuHue, cuSat, cuLum, Math.sign(cuLum - targetLum));
   const [r, g, b] = hslToRgb(cuHue, cuSat, l);
   setCustomFromRgb(r, g, b);
 }
@@ -7694,22 +7817,20 @@ function chipEditorRenderPreview() {
 
   _ceRefs.cmpRole.textContent = cmpRole + (list.length ? '' : ' (picker)');
 
-  // Effective (composited) luminances for the verdict. When the EDITED side is in
-  // Lum mode its luminance is held (_ce.lum[0]), and we gray-composite it over the
-  // fixed partner + underlay — hue-invariant, so an edited hue/sat sweep in Lum
-  // mode can't shift the verdict. Other edit modes (RGB/HSL/Gray) follow the
-  // edited colour's actual luminance (contrast may change — as intended). Display
-  // above still uses the real composited colours.
-  const editedHeldLum = _ce.mode === 'lum';
+  // Luminances for the verdict → [text, background]. Both colours opaque and the EDITED side in
+  // Lum mode: its luminance is held (_ce.lum[0]), so an edited hue/sat sweep can't shift the
+  // verdict through 8-bit rounding. Other edit modes (RGB/HSL/Gray) follow the edited colour's
+  // actual luminance (contrast may change — as intended). As soon as either colour is
+  // translucent the verdict measures the blend shown above: blending is channel-wise, so its
+  // luminance really does change with the hues involved.
+  const opaquePair = textA >= 0.9995 && bgA >= 0.9995;
+  const editedHeldLum = _ce.mode === 'lum' && opaquePair;
   const effLums = space => {
-    const uL = space === 'ys' ? apcaY(...underlayRgb) : relativeLuminance(...underlayRgb);
     const lumOf = rgb => space === 'ys' ? apcaY(...rgb) : relativeLuminance(...rgb);
-    const comp = space === 'ys' ? compositeYs : compositeRelLum;
+    if (!opaquePair) return [lumOf(effText), lumOf(effBg)];
     const editedL = editedHeldLum ? _ce.lum[0] / 1000 : lumOf(editedRgb);
     const partnerL = lumOf([pr, pg, pb]);
-    const [tL, tAl, bL, bAl] = _ce.role === 'bg' ? [partnerL, pa, editedL, editedA] : [editedL, editedA, partnerL, pa];
-    const eBg = comp(bL, bAl, uL);
-    return [comp(tL, tAl, eBg), eBg];
+    return _ce.role === 'bg' ? [partnerL, editedL] : [editedL, partnerL];
   };
   _ceRefs.badges.replaceChildren();
   if (contrastLockMode === 'apca') {
