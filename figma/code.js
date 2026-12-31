@@ -138,8 +138,14 @@ function scheduleWinFlush() {
   try { state = (await figma.clientStorage.getAsync(STORE_KEY)) || {}; } catch (e) { state = {}; }
   try { winSize = (await figma.clientStorage.getAsync(WIN_KEY)) || null; } catch (e) { winSize = null; }
   const start = clampWin(winSize && winSize.w ? winSize.w : 540, winSize && winSize.h ? winSize.h : 820);
+  // The saved state is spliced into an inline <script>, so it must not be able to end it:
+  // JSON.stringify leaves "</script>" as is (a colour name could carry one), hence "<" is
+  // written as \u003c. The replacement is a FUNCTION because a replacement STRING expands
+  // $' / $& patterns — a name containing them pasted the rest of the UI into the script and
+  // the plugin then failed to start until its storage was cleared.
+  const initJson = JSON.stringify(state).replace(/</g, '\\u003c');
   const html = __html__.replace('<!--__RLCW_INIT__-->',
-    '<script>window.__RLCW_INIT__=' + JSON.stringify(state) + '</' + 'script>');
+    () => '<script>window.__RLCW_INIT__=' + initJson + '</' + 'script>');
   figma.showUI(html, { width: start.w, height: start.h, themeColors: false });
 
   figma.ui.onmessage = (msg) => {

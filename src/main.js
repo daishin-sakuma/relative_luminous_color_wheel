@@ -44,7 +44,7 @@ function wireValInput(input, min, max, step, parse, format, applyState, cyclic =
       const cur = parse(input.value);
       const delta = (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1); // Shift = 10× the min unit
       apply((isFinite(cur) ? cur : 0) + delta);
-    } else if (e.key === 'Enter') { commit(); input.blur(); }
+    } else if (e.key === 'Enter' && !e.isComposing) { commit(); input.blur(); }
   });
 }
 
@@ -121,6 +121,40 @@ document.addEventListener('input',   e => { const el = e.target; if (el instance
 document.addEventListener('focusin', e => { const el = e.target; if (el instanceof HTMLInputElement && el.type === 'range') _labelSlider(el); });
 document.querySelectorAll('input[type="range"]').forEach(_labelSlider); // initial pass (static sliders)
 
+// The editable number beside each slider has no visible <label> either (its row shows only a
+// one-letter channel mark), so name it after its slider: "Background red value", "Target relative
+// luminance value"… The slider is found by id (#lum-val ↔ #lum-slider) or by sharing a row.
+const _VALUE_INPUTS = 'input.custom-val, input.field-value, input.settings-row-val';
+function _labelValueInput(el) {
+  if (el.hasAttribute('aria-label')) return;
+  let range = el.id && /-val$/.test(el.id) ? document.getElementById(el.id.replace(/-val$/, '-slider')) : null;
+  if (!range) { const row = el.closest('.custom-slider-row'); range = row && row.querySelector('input[type="range"]'); }
+  if (range instanceof HTMLInputElement) el.setAttribute('aria-label', _sliderAria(range).label + ' value');
+}
+// Segmented buttons (lock mode / target, theme, picker mode tabs, export format…) mark the
+// current choice with an .active class only; mirror it into aria-pressed so assistive tech can
+// tell which one is selected.
+const _SEGMENT_BTNS = 'button.contrast-lock-btn, button.settings-theme-btn, button.custom-mode-tab, button.lp-mode-btn, .palette-export-tabs button';
+const _syncPressed = el => {
+  const v = String(el.classList.contains('active'));
+  if (el.getAttribute('aria-pressed') !== v) el.setAttribute('aria-pressed', v);
+};
+function _a11ySync(root) {
+  if (root.matches(_VALUE_INPUTS)) _labelValueInput(root);
+  if (root.matches(_SEGMENT_BTNS)) _syncPressed(root);
+  root.querySelectorAll(_VALUE_INPUTS).forEach(_labelValueInput);
+  root.querySelectorAll(_SEGMENT_BTNS).forEach(_syncPressed);
+}
+_a11ySync(document.body);
+// One observer keeps both in step for everything built later (chip editor, Layout preview,
+// export tabs) and for every .active toggle, wherever in the code it happens.
+new MutationObserver(muts => {
+  for (const m of muts) {
+    if (m.type === 'attributes') { const t = /** @type {Element} */ (m.target); if (t.matches(_SEGMENT_BTNS)) _syncPressed(t); }
+    else for (const n of m.addedNodes) if (n.nodeType === 1) _a11ySync(/** @type {Element} */ (n));
+  }
+}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+
 // ─── Live region: announce the main pair's contrast to screen readers ─────────
 // A visually-hidden aria-live="polite" region speaks the primary result — selected TEXT on the
 // custom BACKGROUND — so a non-sighted user hears the ratio/verdict change as they adjust. It's
@@ -153,7 +187,36 @@ function flushStorage() {
   _lsPending.clear();
 }
 
+// ─── Share-link view: nothing is persisted until the recipient changes it ─────
+// Opening a share link shows the SENDER's colours / palette / theme for this page load only.
+// Start-up syncs of that state are NOT written to localStorage, so merely opening a link can
+// never replace what the recipient had saved. A category is adopted — and then persisted as a
+// whole, so storage never holds a half-shared mix — the first time the recipient actually
+// changes something in it. (The palette needs no hold: every savePalette() is a user edit.)
+const _shareHold = (() => {
+  let q;
+  try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(); }
+  return {
+    color: q.has('l') || q.has('c'),
+    theme: ['t', 'uh', 'us', 'ug'].some(k => q.has(k)),
+  };
+})();
+let _userActed = false;
+for (const type of ['pointerdown', 'keydown', 'input', 'change']) {
+  window.addEventListener(type, e => { if (e.isTrusted) _userActed = true; }, { capture: true, passive: true });
+}
+const _shareCategory = key =>
+  /^(sel-|custom-)/.test(key) ? 'color'
+  : (key === 'theme' || /^ui-(hue|sat|ground-l)/.test(key)) ? 'theme'
+  : null;
+
 function saveToStorage(key, value) {
+  const cat = _shareCategory(key);
+  if (cat && _shareHold[cat]) {
+    if (!_userActed) return;      // start-up sync of the shared state, not the user's change
+    _shareHold[cat] = false;      // first real change: adopt the shared state as a whole
+    if (cat === 'color') persistColorState(); else persistThemeState();
+  }
   _lsPending.set(key, value);
   if (_lsTimer === null) _lsTimer = setTimeout(flushStorage, 300);
 }
@@ -173,6 +236,13 @@ function lsRemove(key) {
 // aborting a restore block (so one bad key can't discard the reads that follow it).
 function safeParse(str, fallback) {
   try { return JSON.parse(str); } catch (e) { return fallback; }
+}
+// Clamp a number that came from OUTSIDE the app (URL query, localStorage) into [lo, hi], or null
+// when it isn't a finite number. Math.max/min pass NaN straight through, so an empty or garbage
+// parameter would otherwise reach the colour math, render "#FF00NAN" and be saved back to
+// storage — a corruption that survives every later visit.
+function clampNum(v, lo, hi) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
 }
 
 window.addEventListener('pagehide', flushStorage);
@@ -309,11 +379,14 @@ function findLightnessBiased(h, s, target, dir, alpha, overRgb) {
     luminance so the fg:bg contrast never dips below what the continuous target promises, for
     any hue/sat. When the wheel color is translucent it's biased on its sRGB composite over the
     effective background (bg over the page underlay), so the COMPOSITED contrast holds too. */
-function selectedRgbBiased() {
+function selectedRgbBiased() { return selectedRgbAt(targetLum); }
+/** The same colour as it would render at luminance `lum` (the lock uses it to ask "would the
+    wheel colour change if I pinned it there?" — so it must share selectedRgbBiased's math). */
+function selectedRgbAt(lum) {
   const effBg = effBgRgb([cR, cG, cB], cAlpha);        // what the text actually composites over
-  const dir = Math.sign(targetLum - wheelLum(...effBg));
+  const dir = Math.sign(lum - wheelLum(...effBg));
   const over = selAlpha < 0.9995 ? effBg : null;
-  return hslToRgb(selHue, selSat, findLightnessBiased(selHue, selSat, targetLum, dir, selAlpha, over));
+  return hslToRgb(selHue, selSat, findLightnessBiased(selHue, selSat, lum, dir, selAlpha, over));
 }
 
 function toHex(r, g, b) {
@@ -367,6 +440,20 @@ function compositeRgb(fgRgb, a, bgRgb) {
 }
 /** A background's effective opaque colour: itself if opaque, else over the white page. */
 function effBgRgb(bgRgb, bgA) { return compositeRgb(bgRgb, bgA, underlayRgb); }
+/** A text hex on a background hex AS RENDERED → [textRgb, bgRgb], both opaque. Either hex may be
+    8-digit (#rrggbbaa): the background is composited over the page underlay, then the text over
+    that. Contrast for stored colours must be measured on this pair — reading only the first six
+    digits scores a fully transparent #ffffff00 on black as 21:1 instead of 1:1. */
+function renderedPairRgb(textHex, bgHex) {
+  const [tr, tg, tb, ta] = hexToRgba(textHex), [br, bgG, bb, ba] = hexToRgba(bgHex);
+  const bg = effBgRgb([br, bgG, bb], ba);
+  return [compositeRgb([tr, tg, tb], ta, bg), bg];
+}
+/** WCAG contrast ratio of that rendered pair. */
+function renderedContrastRatio(textHex, bgHex) {
+  const [t, b] = renderedPairRgb(textHex, bgHex);
+  return contrastRatio(relativeLuminance(...t), relativeLuminance(...b));
+}
 
 // ── Hue-invariant (luminance-space) compositing for the contrast ANCHORS ─────
 // A luminance-locked colour has the same luminance at every hue, but compositing
@@ -457,7 +544,10 @@ function cvdTransformHex(hex) {
   if (!currentCvd) return hex;
   const [r, g, b] = hexToRgb(hex);
   const [tr, tg, tb] = cvdTransformRgb(r, g, b);
-  return toHex(tr, tg, tb);
+  // Keep an 8-digit hex's alpha byte: colour-vision simulation changes the colour, not its
+  // opacity (dropping it turned every translucent swatch opaque while a simulation was on).
+  const h = hex.replace('#', '');
+  return toHex(tr, tg, tb) + (h.length >= 8 ? h.slice(6, 8) : '');
 }
 
 function cvdTransformRgba(rgbaStr) {
@@ -897,8 +987,14 @@ function initGL() {
   return { gl, uLum, uCvdMatrix, uCvdActive, uApcaLum };
 }
 
+// True when WebGL was unavailable at start-up and the wheel is painted on a 2D canvas instead.
+// (A LOST WebGL context is different: the canvas still owns its webgl context, so 2D can't take
+// over — that case waits for 'webglcontextrestored'.)
+let _wheel2D = false;
+let _wheel2DGen = 0; // bumped per render so a newer one cancels the chunks still queued
+
 function drawWheel(lum) {
-  if (!glState) return;
+  if (!glState) { if (_wheel2D) renderWheel2D(lum); return; }
   const { gl, uLum, uCvdMatrix, uCvdActive, uApcaLum } = glState;
   gl.uniform1f(uLum, lum);
   gl.uniform1f(uApcaLum, contrastLockMode === 'apca' ? 1.0 : 0.0);
@@ -926,14 +1022,19 @@ function drawWheel(lum) {
 // ─── 2D fallback ──────────────────────────────────────────────────────────────
 
 function renderWheel2D(lum) {
-  const ctx2 = /** @type {CanvasRenderingContext2D} */ (wheelCanvas.getContext('2d'));
-  const img  = ctx2.createImageData(BUF_SZ, BUF_SZ);
+  const ctx2 = /** @type {CanvasRenderingContext2D | null} */ (wheelCanvas.getContext('2d'));
+  if (!ctx2) return; // the canvas already holds a WebGL context (init failed after creating it)
+  const gen  = ++_wheel2DGen;
+  // Start from what is on screen, so a re-render (luminance drag, colour-vision switch) replaces
+  // the old wheel top-down instead of blanking it first.
+  const img  = ctx2.getImageData(0, 0, BUF_SZ, BUF_SZ);
   const data = img.data;
   const cx = BUF_SZ / 2, cy = BUF_SZ / 2;
   const ROWS = 30;
   let row = 0;
 
   function chunk() {
+    if (gen !== _wheel2DGen) return; // superseded by a newer render
     const end = Math.min(row + ROWS, BUF_SZ);
     for (let py = row; py < end; py++) {
       for (let px = 0; px < BUF_SZ; px++) {
@@ -1874,8 +1975,8 @@ function applyLockAdjustment(changed, desired) {
 function lockFreeRgbAt(changed, lum) {
   if (changed === 'fg') { // free side = custom bg
     const dir = Math.sign(lum - targetLum);
-    if (customMode === 'lum') {
-      return hslToRgb(cuHue, cuSat, findLightnessBiased(cuHue, cuSat, lum, dir));
+    if (customMode === 'lum') { // same translucent bias as setCustomFromLumHueSat
+      return hslToRgb(cuHue, cuSat, findLightnessBiased(cuHue, cuSat, lum, dir, cAlpha, cAlpha < 0.9995 ? underlayRgb : null));
     }
     if (customMode === 'gray') {
       const lRaw = findLightness(0, 0, lum) * 255;
@@ -1885,8 +1986,7 @@ function lockFreeRgbAt(changed, lum) {
     }
     return hslToRgb(cH, cS, findLightnessBiased(cH, cS, lum, dir));
   }
-  const dir = Math.sign(lum - wheelLum(cR, cG, cB));
-  return hslToRgb(selHue, selSat, findLightnessBiased(selHue, selSat, lum, dir));
+  return selectedRgbAt(lum); // free side = wheel text: exactly what selectedRgbBiased() would render
 }
 
 /** true when `rgb` already matches the free side's current color. */
@@ -2112,21 +2212,18 @@ function renderCustomWheel() {
 
   // ── Gray mode: solid circle ────────────────────────────────────────────────
   if (customMode === 'gray') {
-    const img  = cwCtx.createImageData(CW_BUF, CW_BUF);
-    const data = img.data;
-    for (let py = 0; py < CW_BUF; py++) {
-      for (let px = 0; px < CW_BUF; px++) {
-        const dx = px - radius, dy = py - radius;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist > radius + 1) continue;
-        const alpha = dist > radius - 0.5
-          ? Math.max(0, Math.round((radius + 1 - dist) * 255)) : 255;
-        const idx = (py * CW_BUF + px) * 4;
-        const [tr, tg, tb] = cvdTransformRgb(cR, cG, cB);
-        data[idx] = tr; data[idx+1] = tg; data[idx+2] = tb; data[idx+3] = alpha;
-      }
-    }
-    cwCtx.putImageData(img, 0, 0);
+    // One flat colour: let the canvas fill an anti-aliased disc instead of writing every pixel
+    // (and re-running the colour-vision transform for each one). Device-pixel space, like the
+    // putImageData paths below, whatever transform the context carries.
+    const [tr, tg, tb] = cvdTransformRgb(cR, cG, cB);
+    cwCtx.save();
+    cwCtx.setTransform(1, 0, 0, 1, 0, 0);
+    cwCtx.clearRect(0, 0, CW_BUF, CW_BUF);
+    cwCtx.beginPath();
+    cwCtx.arc(radius, radius, radius, 0, Math.PI * 2);
+    cwCtx.fillStyle = `rgb(${tr}, ${tg}, ${tb})`;
+    cwCtx.fill();
+    cwCtx.restore();
     return;
   }
 
@@ -2289,6 +2386,30 @@ function updateLumModeSliderTracks() {
     return `${cvdTransformHex(toHex(...hslToRgb(h, cuSat, l)))} ${Math.round(i / 12 * 100)}%`;
   });
   hueSl.style.backgroundImage = `linear-gradient(to right,${hStops.join(',')})`;
+}
+
+/** Write the whole colour state (main text + custom background). Used when a share-link view is
+ *  adopted, so storage gets one coherent snapshot instead of only the key that changed. */
+function persistColorState() {
+  saveToStorage('sel-hue', String(selHue));
+  saveToStorage('sel-sat', String(selSat));
+  saveToStorage('sel-lum', String(relLumOf(targetLum)));
+  saveToStorage('sel-alpha', String(selAlpha));
+  saveToStorage('custom-alpha', String(cAlpha));
+  saveToStorage('custom-mode', customMode);
+  saveToStorage('sel-custom-color', customColor);
+  saveToStorage('custom-gray-v', String(customGraySaved));
+  saveToStorage('custom-color-rgb', JSON.stringify(customColorSaved));
+  if (customLumSaved) saveToStorage('custom-lum-v', JSON.stringify(customLumSaved));
+}
+/** Same for the interface theme (dark/light + UI hue / saturation / brightness). */
+function persistThemeState() {
+  const root = document.documentElement, theme = root.dataset.theme || 'dark';
+  const val = id => /** @type {HTMLInputElement} */ (document.getElementById(id)).value;
+  saveToStorage('theme', theme);
+  saveToStorage('ui-hue', val('ui-hue-slider'));
+  saveToStorage('ui-sat', val('ui-sat-slider'));
+  if (root.style.getPropertyValue('--ui-ground-l')) saveToStorage(`ui-ground-l-${theme}`, val('ui-brightness-slider'));
 }
 
 /** Sync all custom controls EXCEPT the hex text input (safe while user is typing). */
@@ -2724,7 +2845,7 @@ function setCustomMode(mode) {
     saveToStorage('custom-mode', mode);
     if (mode === 'lum') {
       // Derive Lum-mode params from the current color
-      cuLum = Math.max(0.001, wheelLum(cR, cG, cB));
+      cuLum = wheelLum(cR, cG, cB);
       cuHue = cH;
       cuSat = cS;
     }
@@ -2751,7 +2872,7 @@ function setCustomMode(mode) {
     // Entering 'color' or 'lum' from gray: restore shared color
     setCustomFromRgb(customColorSaved.r, customColorSaved.g, customColorSaved.b);
     if (mode === 'lum') {
-      cuLum = Math.max(0.001, wheelLum(cR, cG, cB));
+      cuLum = wheelLum(cR, cG, cB);
       cuHue = cH;
       cuSat = cS;
     }
@@ -2788,7 +2909,7 @@ customHexInput.addEventListener('blur', () => {
   fitHexField(customHexInput);
 });
 customHexInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') customHexInput.blur();
+  if (e.key === 'Enter' && !e.isComposing) customHexInput.blur();
 });
 
 // ─── Main TEXT picker hex input (editable, click-to-select, copy icon) ────────
@@ -2828,7 +2949,7 @@ function applyCustomHex(r, g, b, a = 1) {
   // palette-recall while the BG picker is in Lum mode leaves the Lum wheel (drawn
   // at cuLum) and its hue/sat/lum sliders showing the OLD colour (they only track
   // cuLum/cuHue/cuSat, which this didn't touch). Mirrors setCustomMode's reseed.
-  cuLum = Math.max(0.001, wheelLum(cR, cG, cB));
+  cuLum = wheelLum(cR, cG, cB);
   cuHue = cH;
   cuSat = cS;
   scheduleRender(false, true);
@@ -2846,7 +2967,7 @@ swatchHexInput.addEventListener('blur', () => {
   fitHexField(swatchHexInput);
 });
 swatchHexInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') swatchHexInput.blur();
+  if (e.key === 'Enter' && !e.isComposing) swatchHexInput.blur();
 });
 swatchHexCopy.addEventListener('click', () => {
   const [r, g, b] = selectedRgbBiased();
@@ -2881,15 +3002,22 @@ if (typeof window !== 'undefined' && 'EyeDropper' in window) {
 
 // ─── Clipboard copy ───────────────────────────────────────────────────────────
 
-function copyToClipboard(text) {
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-  } else {
-    fallbackCopy(text);
-  }
+/** Copy text; resolves true when it reached the clipboard. EVERY copy in the app goes through
+    here: the async Clipboard API first, then the execCommand fallback when that API is missing
+    or blocked (sandboxed iframes such as the Figma plugin's, permission policies) — a direct
+    navigator.clipboard call fails silently there. Callers show "Copied" only on true. */
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* blocked — try the fallback */ }
+  return fallbackCopy(text);
 }
 
 function fallbackCopy(text) {
+  const prev = /** @type {HTMLElement | null} */ (document.activeElement);
   const el = document.createElement('textarea');
   el.value = text;
   el.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
@@ -2899,8 +3027,11 @@ function fallbackCopy(text) {
   el.tabIndex = -1;
   document.body.appendChild(el);
   el.select();
-  document.execCommand('copy');
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   document.body.removeChild(el);
+  if (prev && prev.focus) { try { prev.focus({ preventScroll: true }); } catch (e) {} } // selecting the field moved focus
+  return ok;
 }
 
 // Click-to-copy value readouts (.copyable). Keyboard-operable too: the markup carries
@@ -2950,6 +3081,7 @@ document.addEventListener('keydown', e => {
 // The page colour a translucent background composites over for contrast + swatch
 // display (default white). Mirrors the chip editor's 4-mode picker; Lum default.
 let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this field
+let _reseedUnderlayLum = null; // set below; re-expresses the Lum readout when the luminance metric switches
 {
   const pick = document.getElementById('underlay-picker');
   if (pick) {
@@ -3028,6 +3160,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
       // ↑/↓ nudge by the field's min unit (Shift = 10×) — matches the main/custom/chip fields,
       // which the underlay picker previously lacked.
       v.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing) { v.blur(); return; } // Enter commits, like every other value field
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         const dispStep = (v.dataset.uchv === 'ulum' ? 0.001 : 1) * (e.shiftKey ? 10 : 1);
@@ -3047,7 +3180,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
       if (full) { const [r, g, b] = hexToRgb(full); underlayRgb[0] = r; underlayRgb[1] = g; underlayRgb[2] = b; reseed(); syncRanges(); syncVals(); syncSwatch(); refresh(); }
     });
     hexEl.addEventListener('blur', () => { hexEl.value = formatHex(toHex(...underlayRgb)); });
-    hexEl.addEventListener('keydown', e => { if (e.key === 'Enter') hexEl.blur(); }); // Enter commits + expands, like the main hex field
+    hexEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) hexEl.blur(); }); // Enter commits + expands, like the main hex field
     hexEl.addEventListener('click', () => hexEl.select());
     // Copy affordance, like the other hex fields (honours the # opt-out).
     const copyIcon = /** @type {HTMLElement} */ (document.getElementById('underlay-hex-copy'));
@@ -3058,6 +3191,9 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
     });
     // Let the "Include # in hex" toggle re-render this field live.
     _syncUnderlayHex = () => { syncHex(); syncSwatch(); };
+    // WCAG 2 ↔ APCA switches the luminance definition: the underlay colour is unchanged, but its
+    // Lum number must be re-expressed in the new metric (hue / saturation are kept as they are).
+    _reseedUnderlayLum = () => { lum[0] = Math.round(wheelLum(...underlayRgb) * 1000); syncAll(); };
 
     // Restore saved underlay (default stays white).
     try {
@@ -3205,7 +3341,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
       // BG (custom) hex is preserved automatically (cR,cG,cB are not recomputed here); express
       // its luminance in the new metric so the floor tracks the same colour (round-trip-stable
       // because the hex — and thus its luminance in each metric — never changes).
-      if (customMode === 'lum') cuLum = Math.max(0.001, wheelLum(cR, cG, cB));
+      if (customMode === 'lum') cuLum = wheelLum(cR, cG, cB);
       // Preserve the wheel hex AND the contrast floor: start from the same luminance LEVEL in the
       // new metric (gray-equivalent of the old target — invertible, so a round-trip returns to
       // it), then nudge minimally only if 8-bit rounding lands a different colour, until the exact
@@ -3234,6 +3370,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
       _cuTracksKey = '';
       _ceWheelCache = null;
       if (_ce) { reseedSubstates(); syncChipEditorControls(); }
+      if (_reseedUnderlayLum) _reseedUnderlayLum();
       // This render is the mode switch itself, not a user touch: don't let it
       // overwrite _lastTouchedSide (syncCustom=true records 'bg', which would make the
       // re-pin below move the side the user touched last), and skip the frame's own
@@ -3300,7 +3437,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
 
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('theme', theme); } catch(e) {}
+    saveToStorage('theme', theme);
     themeBtnDark.classList.toggle('active',  theme === 'dark');
     themeBtnLight.classList.toggle('active', theme === 'light');
     document.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
@@ -3327,7 +3464,7 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
     uiBrightnessSlider.max = String(maxL);
 
     const saved = lsGet(`ui-ground-l-${theme}`);
-    const raw   = saved !== null ? +saved : themeDefaultL(theme);
+    const raw   = clampNum(parseFloat(saved ?? ''), 0, 100) ?? themeDefaultL(theme);
     const val   = Math.max(minL, Math.min(maxL, raw));
     uiBrightnessSlider.value    = String(val);
     setUnitVal(uiBrightnessVal, val, '%');
@@ -3368,9 +3505,9 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
   }
 
   // Restore saved values (CSS vars already applied via head script; just sync UI).
-  // Shared-link theme params (uh/us/ug) override localStorage and are persisted,
-  // so the received theme survives into future visits — same as `t`, which
-  // setTheme() above already persisted via dataset.theme.
+  // Shared-link theme params (t/uh/us/ug) override localStorage for THIS page load only:
+  // the saveToStorage() calls below are held back by the share-link gate, so the
+  // recipient's own theme is untouched until they change a theme control themselves.
   const _q = new URLSearchParams(location.search);
   const _qNum = (key, lo, hi) => {
     const n = parseFloat(_q.get(key) ?? '');
@@ -3378,8 +3515,8 @@ let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this fie
   };
   const urlHue = _qNum('uh', 0, 359);
   const urlSat = _qNum('us', 0, 200);
-  const savedHue = urlHue ?? +(lsGet('ui-hue') ?? 240);
-  const savedSat = urlSat ?? +(lsGet('ui-sat') ?? 0);
+  const savedHue = urlHue ?? clampNum(parseFloat(lsGet('ui-hue') ?? ''), 0, 359) ?? DEFAULT_HUE;
+  const savedSat = urlSat ?? clampNum(parseFloat(lsGet('ui-sat') ?? ''), 0, 200) ?? DEFAULT_SAT;
   uiHueSlider.value = String(savedHue);
   uiSatSlider.value = String(savedSat);
   setUnitVal(uiHueVal, savedHue, '°');
@@ -3478,10 +3615,12 @@ try {
   const ss = lsGet('sel-sat');
   const sl = lsGet('sel-lum');
   const sc = lsGet('sel-custom-color');
-  if (sh !== null) selHue = parseFloat(sh);
-  if (ss !== null) selSat = parseFloat(ss);
-  if (sl !== null) {
-    targetLum = parseFloat(sl);
+  // Every stored number is validated (see clampNum): one bad key must not poison the session.
+  selHue = clampNum(parseFloat(sh ?? ''), 0, 360) ?? selHue;
+  selSat = clampNum(parseFloat(ss ?? ''), 0, 1) ?? selSat;
+  const slv = clampNum(parseFloat(sl ?? ''), 0, 1);
+  if (slv !== null) {
+    targetLum = slv;
     lumSlider.value = String(Math.round(targetLum * 1000));
     lumValEl.value = targetLum.toFixed(3);
   }
@@ -3501,14 +3640,21 @@ try {
   const m = lsGet('custom-mode');
   if (m === 'color' || m === 'gray' || m === 'lum') customMode = m;
   const cc = lsGet('custom-color-rgb');
-  if (cc) { const p = safeParse(cc, {}); if (typeof p.r === 'number') customColorSaved = { r: p.r, g: p.g, b: p.b }; }
+  if (cc) {
+    const p = safeParse(cc, null) || {};
+    const [r, g, b] = [p.r, p.g, p.b].map(v => clampNum(v, 0, 255));
+    if (r !== null && g !== null && b !== null) customColorSaved = { r: Math.round(r), g: Math.round(g), b: Math.round(b) };
+  }
   const cgv = lsGet('custom-gray-v');
   if (cgv !== null) { const v = parseInt(cgv); if (!isNaN(v)) customGraySaved = Math.max(0, Math.min(255, v)); }
   const clv = lsGet('custom-lum-v');
   if (clv) {
-    const p = safeParse(clv, {});
-    if (typeof p.lum === 'number') {
-      customLumSaved = { lum: p.lum, hue: p.hue || 0, sat: p.sat || 1 };
+    const p = safeParse(clv, null) || {};
+    const lum = clampNum(p.lum, 0, 1);
+    if (lum !== null) {
+      // `??`, not `||`: a saved saturation of 0 (a neutral gray picked in Lum mode) is a real
+      // value — `|| 1` restored it as a fully saturated colour.
+      customLumSaved = { lum, hue: clampNum(p.hue, 0, 360) ?? 0, sat: clampNum(p.sat, 0, 1) ?? 1 };
       cuLum = customLumSaved.lum; cuHue = customLumSaved.hue; cuSat = customLumSaved.sat;
     }
   }
@@ -3527,7 +3673,7 @@ if (customMode === 'gray') {
   cR = customColorSaved.r; cG = customColorSaved.g; cB = customColorSaved.b;
   if (customMode === 'lum') {
     [cH, cS, cL] = rgbToHsl(cR, cG, cB);
-    cuLum = Math.max(0.001, wheelLum(cR, cG, cB));
+    cuLum = wheelLum(cR, cG, cB);
     cuHue = cH; cuSat = cS;
   }
 }
@@ -3538,27 +3684,31 @@ customColor = toHex(cR, cG, cB);
 try {
   const sp = new URLSearchParams(location.search);
   if (sp.has('l') || sp.has('c')) {
-    const ph = sp.get('h'), ps = sp.get('s'), pl = sp.get('l');
+    // A missing, empty or non-numeric parameter is ignored (keeps the current value) rather
+    // than parsed to NaN — see clampNum.
+    const qn = (key, lo, hi, div = 1) => {
+      const n = parseFloat(sp.get(key) ?? '');
+      return clampNum(n / div, lo, hi);
+    };
     const pc = sp.get('c'), pm = sp.get('m');
+    const pl = qn('l', 0, 1, 1000);
     if (pl !== null) {
-      targetLum = Math.max(0, Math.min(1, parseFloat(pl) / 1000));
+      targetLum = pl;
       lumSlider.value = String(Math.round(targetLum * 1000));
       lumValEl.value  = targetLum.toFixed(3);
     }
-    if (ph !== null) selHue = Math.max(0, Math.min(359, parseFloat(ph)));
-    if (ps !== null) selSat = Math.max(0, Math.min(1,   parseFloat(ps) / 100));
-    const pa = sp.get('a'), pca = sp.get('ca');
-    if (pa  !== null) selAlpha = Math.max(0, Math.min(1, parseFloat(pa) / 100));
-    if (pca !== null) cAlpha   = Math.max(0, Math.min(1, parseFloat(pca) / 100));
+    selHue   = qn('h', 0, 359) ?? selHue;
+    selSat   = qn('s', 0, 1, 100) ?? selSat;
+    selAlpha = qn('a', 0, 1, 100) ?? selAlpha;
+    cAlpha   = qn('ca', 0, 1, 100) ?? cAlpha;
     if (pm === 'color' || pm === 'lum' || pm === 'gray') customMode = pm;
     if (pc !== null && /^[0-9a-fA-F]{6}$/.test(pc)) {
       [cR, cG, cB] = hexToRgb('#' + pc);
     }
     if (customMode === 'lum') {
-      const pcl = sp.get('cl'), pch = sp.get('ch'), pcs = sp.get('cs');
-      if (pcl !== null) cuLum = Math.max(0.001, Math.min(1, parseFloat(pcl) / 1000));
-      if (pch !== null) cuHue = Math.max(0, Math.min(359, parseFloat(pch)));
-      if (pcs !== null) cuSat = Math.max(0, Math.min(1,   parseFloat(pcs) / 100));
+      cuLum = qn('cl', 0, 1, 1000) ?? cuLum;
+      cuHue = qn('ch', 0, 359) ?? cuHue;
+      cuSat = qn('cs', 0, 1, 100) ?? cuSat;
       const _l = findLightnessBiased(cuHue, cuSat, cuLum, Math.sign(cuLum - targetLum));
       [cR, cG, cB] = hslToRgb(cuHue, cuSat, _l);
     }
@@ -3584,6 +3734,7 @@ if (glState) {
   drawWheel(targetLum);
   drawHueLabels();
 } else {
+  _wheel2D = true;
   renderWheel2D(targetLum);
 }
 
@@ -3700,7 +3851,7 @@ document.querySelectorAll('.preview-share-btn').forEach(btn => {
       if (navigator.share) {
         await navigator.share({ title: SHARE_TITLE, url: shareUrl });
       } else {
-        await navigator.clipboard.writeText(shareUrl);
+        if (!(await copyToClipboard(shareUrl))) return;
         const label = btn.querySelector('.preview-share-label');
         const prev  = label.textContent;
         label.textContent = 'Copied!';
@@ -3821,7 +3972,7 @@ function buildExport(format) {
   };
   const textKeys = resolveKeys(text);
   const bgKeys   = resolveKeys(bg);
-  const ratio = contrastRatio(text[0].lum, bg[0].lum); // text-primary vs bg-primary
+  const ratio = renderedContrastRatio(text[0].hex, bg[0].hex); // text-primary on bg-primary, as rendered (opacity included)
 
   // Color value in the chosen format (hex string or oklch()); the alternate
   // representation is kept in a trailing comment for reference.
@@ -3986,10 +4137,7 @@ function downloadExport(format) {
   copy.textContent = 'Copy';
   copy.title = 'Copy the selected export';
   copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(buildExport(selectedFormat));
-      flashLabel(copy, 'Copied', 'copied');
-    } catch (_) { /* clipboard denied */ }
+    if (await copyToClipboard(buildExport(selectedFormat))) flashLabel(copy, 'Copied', 'copied');
   });
   const dl = document.createElement('button');
   dl.className = 'palette-export-btn palette-export-dl';
@@ -4610,16 +4758,31 @@ function pickByContrast(scale, refLum, minRatio, fromDark) {
   return list.find(s => contrastRatio(s.lum, refLum) >= minRatio) || list[list.length - 1];
 }
 
-// Brand-accent fill: a saturated mid step, DISTINCT from the text tones (so it
-// never collides with `muted`/`text` when saved to the palette), paired with
-// black or white — whichever contrasts more. These steps' luminances are fixed,
-// so the chosen label always clears AA (≥4.5) by construction.
-function accentPair(scale, idx) {
-  const accent = scale[idx];
-  const white = { step: null, hex: '#ffffff', lum: 1 };
-  const black = { step: null, hex: '#000000', lum: 0 };
-  const accentText = contrastRatio(accent.lum, white.lum) >= contrastRatio(accent.lum, black.lum) ? white : black;
-  return { accent, accentText };
+// Brand-accent fill: a saturated mid step, DISTINCT from the text tones (so it never collides
+// with `muted`/`text` when saved to the palette). Its label (black or white) and its hover/active
+// steps are chosen TOGETHER, so the one `accent-foreground` clears AA (≥4.5) on all THREE states.
+// Picking the label against the resting accent alone is not enough: on luminous hues (yellow →
+// green → cyan) step 600 is still light enough that black wins on it, and black then fell to
+// ~3.2:1 on the darker hover step and ~2.2:1 on active.
+//   1. Keep the usual "more pressed" direction (darker on light themes, lighter on dark) and take
+//      whichever label passes on all three steps.
+//   2. If neither does, move hover/active the OTHER way — away from the label, so contrast only
+//      grows (a lighter hover under a black label; the bg-600 → hover:bg-500 convention).
+function accentStates(scale, accIdx, dark) {
+  const clamp = i => scale[Math.max(0, Math.min(scale.length - 1, i))];
+  const ons = [{ step: null, hex: '#ffffff', lum: 1 }, { step: null, hex: '#000000', lum: 0 }];
+  const pressed = dark ? -1 : 1;
+  let fallback = null;
+  for (const dir of [pressed, -pressed]) {
+    const steps = [scale[accIdx], clamp(accIdx + dir), clamp(accIdx + 2 * dir)];
+    const cands = ons.map(on => ({
+      accentText: on, accentHover: steps[1], accentActive: steps[2],
+      min: Math.min(...steps.map(st => contrastRatio(st.lum, on.lum))),
+    })).sort((a, b) => b.min - a.min);
+    if (cands[0].min >= 4.5) return cands[0];
+    if (!fallback) fallback = cands[0]; // unreachable for an 11-step ramp; keep the usual direction
+  }
+  return fallback;
 }
 
 // Colour for inline links (rendered on `surface`). The accent is picked to be a
@@ -4700,18 +4863,20 @@ function stateRoles(dark, refLum) {
   return out;
 }
 
-// Accent interaction states + container. Hover/active are ADJACENT SCALE STEPS (darker on light,
-// lighter on dark), so they sit on the brand ramp and reference color.scale.* — the accent's
-// palette stays one coherent family instead of scattering into off-scale primitives. The soft
-// container pair is a low-chroma tint at the accent's hue (genuinely off the scale).
+// The accent role set: fill + label, interaction states, container. Hover/active are ADJACENT
+// SCALE STEPS (see accentStates for the direction), so they sit on the brand ramp and reference
+// color.scale.* — the accent's palette stays one coherent family instead of scattering into
+// off-scale primitives. The soft container pair is a low-chroma tint at the accent's hue
+// (genuinely off the scale).
 function accentRoles(scale, accIdx, dark) {
-  const clamp = i => scale[Math.max(0, Math.min(scale.length - 1, i))];
   const hue = rgbToOklch(...hexToRgb(scale[accIdx].hex))[2];
   const cont = containerPair(hue, dark);
+  const st = accentStates(scale, accIdx, dark);
   return {
+    accent: scale[accIdx], accentText: st.accentText,
+    accentHover: st.accentHover,     // one step
+    accentActive: st.accentActive,   // two steps
     accentContainer: cont.fill, accentContainerText: cont.on,
-    accentHover:  clamp(dark ? accIdx - 1 : accIdx + 1),   // one step more pressed
-    accentActive: clamp(dark ? accIdx - 2 : accIdx + 2),   // two steps
   };
 }
 
@@ -4743,7 +4908,8 @@ function deriveTheme(scale, dark) {
   // hardest of the three backgrounds (bg / surface / surface-2). Clearing the threshold there
   // guarantees AA on surface and bg too — so muted stays legible even on the elevated panel.
   // `border` is a subtle divider (~2:1); `border-strong` is a ≥3:1 step for UI-component
-  // boundaries that must meet WCAG 1.4.11 (input outlines, etc.).
+  // boundaries that must meet WCAG 1.4.11 (input outlines, etc.) — solved against SURFACE-2 as
+  // well, since inputs sit on cards and elevated panels, not only on the page background.
   if (!dark) {
     const bg = { step: null, hex: '#ffffff', lum: 1 };
     const surface = scale[0];                                // 50  — cards / panels
@@ -4751,15 +4917,13 @@ function deriveTheme(scale, dark) {
     const text  = pickByContrast(scale, surface2.lum, 7,   false); // lightest dark step ≥ AAA on all surfaces
     const muted = pickByContrast(scale, surface2.lum, 4.5, false); // …≥ AA on all surfaces
     const accIdx = chooseAccentIdx(scale, 6, [7, 5, 8, 4], [text.step, muted.step]); // vivid mid, distinct from text/muted
-    const acc = accentPair(scale, accIdx);
     return {
       dark: false, bg, surface, surface2, border: scale[2], // border (200) = subtle divider
-      borderStrong: pickByContrast(scale, bg.lum, 3, false), // ≥ 3:1 vs bg — WCAG 1.4.11 UI boundary
+      borderStrong: pickByContrast(scale, surface2.lum, 3, false), // ≥ 3:1 on bg, surface AND surface-2 — WCAG 1.4.11 UI boundary
       scrim: SCRIM_LIGHT,
       // `text` is the AAA body colour (lightest step clearing 7:1); `text-strong` is a darker
       // on-ramp step for emphasis / headings — more contrast than text, still a color.scale alias.
       text, textStrong: scale[scale.length - 2], muted,
-      accent: acc.accent, accentText: acc.accentText,
       ...accentRoles(scale, accIdx, false),
       ...stateRoles(false, surface2.lum), // status fg solved to clear AA on all surfaces
     };
@@ -4770,14 +4934,12 @@ function deriveTheme(scale, dark) {
   const text  = scale[1];                                    // 100 — clears AAA on bg & surface
   const muted = pickByContrast(scale, surface2.lum, 4.5, true); // ≥ AA on all surfaces (surface-2 is the hardest)
   const accIdx = chooseAccentIdx(scale, 3, [2, 4, 1, 5], [text.step, muted.step]); // bright, distinct from text/muted
-  const acc = accentPair(scale, accIdx);
   return {
     dark: true, bg, surface, surface2, border: scale[scale.length - 4], // border (700) = subtle divider
-    borderStrong: pickByContrast(scale, bg.lum, 3, true),    // ≥ 3:1 vs bg — WCAG 1.4.11 UI boundary
+    borderStrong: pickByContrast(scale, surface2.lum, 3, true), // ≥ 3:1 on bg, surface AND surface-2 — WCAG 1.4.11 UI boundary
     scrim: SCRIM_DARK,
     // `text-strong`: a lighter on-ramp step than `text` for emphasis / headings on the dark bg.
     text, textStrong: scale[0], muted,
-    accent: acc.accent, accentText: acc.accentText,
     ...accentRoles(scale, accIdx, true),
     ...stateRoles(true, surface2.lum), // status fg solved to clear AA on all surfaces
   };
@@ -4788,13 +4950,13 @@ function deriveTheme(scale, dark) {
 // tooltip (the [data-name] ::after) to "✓ Copied #HEX" so it's obvious a click
 // copied the value.
 function copyHexSwatch(hex, el) {
-  if (!navigator.clipboard) return;
-  navigator.clipboard.writeText(hexDisplay(hex)).then(() => {
+  copyToClipboard(hexDisplay(hex)).then(ok => {
+    if (!ok) return;
     const orig = el.dataset.name;
     el.classList.add('copied');
     el.dataset.name = '✓ Copied ' + hexDisplay(hex);
     setTimeout(() => { el.classList.remove('copied'); el.dataset.name = orig; }, 1000);
-  }).catch(() => {});
+  });
 }
 
 // Scale export controls (independent of the sidebar palette export).
@@ -4921,9 +5083,9 @@ function buildScaleExport(format, colorFmt, scale, light, dark) {
   // accent) and a status colour may land on the SAME 8-bit hex (e.g. a red accent whose container
   // exactly equals the danger container) yet must stay DISTINCT primitives — one `brand-red*`, one
   // `red*`. The key prefix keeps them apart, and the dedupe below never merges across origins.
-  const nameKey = (hex, brand) => (brand ? 'brand ' : '') + hex.toLowerCase();
-  const keyHex = k => k.startsWith('brand ') ? k.slice(6) : k;
-  const keyBrand = k => k.startsWith('brand ');
+  const nameKey = (hex, brand) => (brand ? 'brand\0' : '') + hex.toLowerCase();
+  const keyHex = k => k.startsWith('brand\0') ? k.slice(6) : k;
+  const keyBrand = k => k.startsWith('brand\0');
   const assign = (hex, brand = false) => {
     const key = nameKey(hex, brand);
     if (BASE_NAMES[key]) return;
@@ -5047,7 +5209,9 @@ ${darkLines}
       ['muted', t.surface2.hex], ['muted-foreground', t.muted.hex],
       ['accent', t.accentContainer.hex], ['accent-foreground', t.accentContainerText.hex],
       ['destructive', t.danger.hex], ['destructive-foreground', on(t.danger.hex)],
-      ['border', t.border.hex], ['input', t.border.hex], ['ring', t.accent.hex],
+      // `input` is the form-control outline — a UI-component boundary (WCAG 1.4.11, ≥3:1), so it
+      // takes border-strong; `border` stays the subtle divider.
+      ['border', t.border.hex], ['input', t.borderStrong.hex], ['ring', t.accent.hex],
       // Five chart hues: the accent plus the four status colours.
       ['chart-1', t.accent.hex], ['chart-2', t.info.hex], ['chart-3', t.success.hex],
       ['chart-4', t.warning.hex], ['chart-5', t.danger.hex],
@@ -5141,7 +5305,7 @@ ${lines(dark)}
     },
     theme: {
       $type: 'color',
-      $description: 'Semantic role tokens for the light and dark themes. Each value is an alias to a color.scale or color.base primitive (colors live only in the primitive layer). DTCG has no built-in theming: light and dark are parallel role groups sharing the same primitives — pick one at build time (a 2025.10 sets/resolutionOrder resolver would be a separate document; it is not embedded here). Usage notes: (1) `border` is a subtle ~2:1 divider — use `border-strong` (≥3:1) for meaningful UI boundaries like input outlines (WCAG 1.4.11). (2) `scrim` is translucent (see its `alpha`: 33% in light, ~67% in dark — the already-dark bg needs a heavier veil to sink the same amount); its 6-digit `hex` fallback is opaque, so hex-only tools render it solid — read `alpha`. (3) In dark, `muted` meets WCAG AAA but sits near APCA Lc −52; for small secondary text in dark mode prefer `text`. (4) accent `-hover`/`-active` are adjacent steps on a single-hue ramp, so they can share a luminance with nearby `text`/`muted` — distinguish interactive states with more than colour (underline, weight, motion). (5) The scale carries the seed colour’s hue (a brand ramp, not a neutral grey). (6) `text` is the AAA body colour; `text-strong` is a higher-emphasis step (darker on light, lighter on dark) for headings / emphasised text.',
+      $description: 'Semantic role tokens for the light and dark themes. Each value is an alias to a color.scale or color.base primitive (colors live only in the primitive layer). DTCG has no built-in theming: light and dark are parallel role groups sharing the same primitives — pick one at build time (a 2025.10 sets/resolutionOrder resolver would be a separate document; it is not embedded here). Usage notes: (1) `border` is a subtle ~2:1 divider — use `border-strong` (≥3:1) for meaningful UI boundaries like input outlines (WCAG 1.4.11). (2) `scrim` is translucent (see its `alpha`: 33% in light, ~67% in dark — the already-dark bg needs a heavier veil to sink the same amount); its 6-digit `hex` fallback is opaque, so hex-only tools render it solid — read `alpha`. (3) In dark, `muted` meets WCAG AA (4.5:1) but sits near APCA Lc −52; for small secondary text in dark mode prefer `text`. (4) accent `-hover`/`-active` are adjacent steps on a single-hue ramp, so they can share a luminance with nearby `text`/`muted` — distinguish interactive states with more than colour (underline, weight, motion). (5) The scale carries the seed colour’s hue (a brand ramp, not a neutral grey). (6) `text` is the AAA body colour; `text-strong` is a higher-emphasis step (darker on light, lighter on dark) for headings / emphasised text.',
       light: lightGroup,
       dark:  darkGroup,
     },
@@ -5205,7 +5369,7 @@ function lpModeToggle() {
 
 function renderLayoutPreview() {
   if (!layoutPreviewEl) return;
-  layoutPreviewEl.innerHTML = '';
+  layoutPreviewEl.replaceChildren();
   layoutPreviewEl.appendChild(lpModeToggle());
   if (_lpMode === 'theme') renderThemeLayout();
   else renderPaletteLayout();
@@ -5243,7 +5407,7 @@ function wcagLevels(r) {
   return 'below AA (fails 3:1)';
 }
 function lpWcagVerdict(txtHex, bgHex) {
-  const r = contrastRatio(relativeLuminance(...hexToRgb(txtHex)), relativeLuminance(...hexToRgb(bgHex)));
+  const r = renderedContrastRatio(txtHex, bgHex); // composited, so translucent saved colours score as seen
   const cls = r >= 4.5 ? 'pass' : r >= 3 ? 'warn' : 'fail';
   return {
     cls,
@@ -5255,7 +5419,7 @@ function lpWcagVerdict(txtHex, bgHex) {
 
 // APCA: |Lc| + usage tier + verdict for the currently selected font size/weight.
 function lpApcaVerdict(txtHex, bgHex) {
-  const lc = Math.abs(apcaLc(hexToRgb(txtHex), hexToRgb(bgHex)));
+  const lc = Math.abs(apcaLc(...renderedPairRgb(txtHex, bgHex)));
   const v = apcaFontVerdict(lc);
   return { lc, cls: v.pass ? 'pass' : (lc > 29.7 ? 'warn' : 'fail'),
            tier: apcaUsageTier(lc), fontText: v.text, fontTitle: v.title };
@@ -5332,8 +5496,9 @@ function buildThemeChecklist(th) {
 // ── Palette mode: a colourful mock site where every saved colour is a section
 // surface / text rank, so all 10×2 palette colours appear in context. ──
 function renderPaletteLayout() {
-  const liveText = toHex(...selectedRgbBiased()).toLowerCase();
-  const liveBg   = toHex(cR, cG, cB).toLowerCase();
+  // 8-digit when translucent, like the saved palette colours this view also dresses with.
+  const liveText = toHexA(...selectedRgbBiased(), selAlpha).toLowerCase();
+  const liveBg   = toHexA(cR, cG, cB, cAlpha).toLowerCase();
   const saved = palette.length > 0;
 
   // Dress the SAME semantic mock the Scales preview uses, but sourced from the palette by NAME
@@ -5341,8 +5506,9 @@ function renderPaletteLayout() {
   // 'page'→bg, 'surface'→surface, 'border'→border, 'accent'→accent, 'on-accent'→accentText,
   // 'success'/'warning'/'danger'/'info'→their status roles. Unmatched roles fall back to the
   // first colour of that role, then the live picker pair — so a hand-pinned palette still previews.
-  const wrap = hex => ({ hex, lum: relativeLuminance(...hexToRgb(hex)) });
-  const lumOf = hex => relativeLuminance(...hexToRgb(hex));
+  // Luminance of a colour as it shows on the page (a translucent one composited over the underlay).
+  const lumOf = hex => { const [r, g, b, a] = hexToRgba(hex); return relativeLuminance(...compositeRgb([r, g, b], a, underlayRgb)); };
+  const wrap = hex => ({ hex, lum: lumOf(hex) });
   // `bestFgOn` picks the most-contrasting saved TEXT colour to sit on `overHex` (falling back to the
   // picker's TEXT colour when the Text palette is empty) — used only to keep derived on-colours
   // legible, never to place a colour by name.
@@ -5481,7 +5647,7 @@ function renderThemeLayout() {
   const copyBtn = lpEl('button', 'palette-export-btn', 'Copy');
   copyBtn.type = 'button'; copyBtn.title = 'Copy the selected export';
   copyBtn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(buildScaleExport(_scaleExportFmt, _scaleExportColorFmt, scale, light, dark)); flash(copyBtn, 'Copied', 'copied'); } catch (_) { /* clipboard denied */ }
+    if (await copyToClipboard(buildScaleExport(_scaleExportFmt, _scaleExportColorFmt, scale, light, dark))) flash(copyBtn, 'Copied', 'copied');
   });
   const dlBtn = lpEl('button', 'palette-export-btn', 'Download');
   dlBtn.type = 'button'; dlBtn.title = 'Download the selected export';
@@ -5616,6 +5782,9 @@ function buildComponentGallery(th, footerNote) {
   const accHover  = th.accentHover  ? th.accentHover.hex  : shade(accent, 0.05);
   const accActive = th.accentActive ? th.accentActive.hex : shade(accent, 0.10);
   const accCont   = th.accentContainer ? th.accentContainer.hex : surface2;
+  // An enabled input's outline is a UI-component boundary (≥3:1): border-strong when the theme
+  // has one (a palette-dressed preview may not), else the plain border.
+  const inputBd   = th.borderStrong ? th.borderStrong.hex : border;
 
   const screen = lpEl('div', 'lp-screen lp-gallery');
   screen.style.background = C(bg); screen.style.borderColor = C(border); screen.style.color = C(text);
@@ -5692,7 +5861,7 @@ function buildComponentGallery(th, footerNote) {
     return wrap;
   };
   inRow.append(
-    field('Default', { bg: bg,       bd: border, fg: muted, text: 'you@example.com' }),
+    field('Default', { bg: bg,       bd: inputBd, fg: muted, text: 'you@example.com' }),
     field('Focus',   { bg: bg,       bd: accent, fg: text,  text: 'you@example.com', ring: accent }),
     field('Disabled',{ bg: surface2, bd: border, fg: muted, text: 'Disabled' }),
   );
@@ -6422,13 +6591,20 @@ function pushPaletteHistory(snapshot) {
   updatePaletteHistoryButtons();
 }
 function recordPaletteHistory() { pushPaletteHistory(_clonePalette()); }
-function _restorePaletteSnapshot(snapshot) {
-  if (_ceIdx !== null) {
-    // Drop any in-progress edit (revert to its original) so closing the editor
-    // doesn't record it as a separate history step during undo/redo.
-    if (_ceOrigHex !== null && palette[_ceIdx]) palette[_ceIdx].hex = _ceOrigHex;
-    closeChipEditor(true);
+// Drop any in-progress chip edit — colour AND name back to what they were when the editor
+// opened — and close the editor, so the edit is neither recorded as its own history step nor
+// captured in the snapshot undo/redo takes of the current palette.
+function _discardChipEdit() {
+  if (_ceIdx === null) return;
+  const e = palette[_ceIdx];
+  if (e) {
+    if (_ceOrigHex !== null) e.hex = _ceOrigHex;
+    if (_ceOrigName !== undefined) e.name = _ceOrigName; else delete e.name;
   }
+  closeChipEditor(true);
+}
+function _restorePaletteSnapshot(snapshot) {
+  _discardChipEdit();
   palette = snapshot.map(e => ({ ...e }));
   savePalette();
   renderPalette();
@@ -6436,11 +6612,13 @@ function _restorePaletteSnapshot(snapshot) {
 }
 function undoPalette() {
   if (!_palUndo.length) return;
+  _discardChipEdit(); // before the snapshot below, or the unfinished edit would land in Redo
   _palRedo.push(_clonePalette());
   _restorePaletteSnapshot(_palUndo.pop());
 }
 function redoPalette() {
   if (!_palRedo.length) return;
+  _discardChipEdit();
   _palUndo.push(_clonePalette());
   _restorePaletteSnapshot(_palRedo.pop());
 }
@@ -6941,6 +7119,7 @@ let _cePartner = 0;    // partner-color cycle index
 let _ceRaf = 0;        // rAF gate for wheel + preview repaint
 let _ceWheelCache = null;
 let _ceCloseTimer = null;
+let _ceCloseFinish = null; // the pending end-of-close-animation step (removes the editor, re-renders)
 
 // Display size (CSS px) the chip-editor wheel is drawn/measured against. The
 // CSS caps the wheel at this width; the canvas buffer and marker scale off it.
@@ -7000,7 +7179,7 @@ function buildChipEditor() {
         const next = Math.max(0, Math.min(100, Math.round(base + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1))));
         onAlpha(next / 100);
         v.value = next + '%'; // field is focused, so syncChipEditorAlpha skips it — reflect the step here
-      } else if (e.key === 'Enter') { v.blur(); }
+      } else if (e.key === 'Enter' && !e.isComposing) { v.blur(); }
     });
   });
   // Render above the display size for a smooth downsample, but cap the buffer:
@@ -7032,7 +7211,7 @@ function buildChipEditor() {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         chipEditorValStep(inp, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
-      } else if (e.key === 'Enter') {
+      } else if (e.key === 'Enter' && !e.isComposing) {
         inp.blur();
       }
     });
@@ -7051,7 +7230,7 @@ function buildChipEditor() {
   // the mobile keyboard shrinks the viewport after focus, so scroll now and once it settles.
   _ceRefs.hex.addEventListener('focus', () => { _ceRefs.hex.select(); scrollChipHexIntoView(); });
   _ceRefs.hex.addEventListener('click', () => _ceRefs.hex.select());
-  _ceRefs.hex.addEventListener('keydown', e => { if (e.key === 'Enter') _ceRefs.hex.blur(); });
+  _ceRefs.hex.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) _ceRefs.hex.blur(); });
   // Commit on blur: expand shorthand / revert invalid to the current colour, then arm the smooth
   // "return" so the editor glides back to centre when the mobile keyboard is dismissed.
   _ceRefs.hex.addEventListener('blur', () => {
@@ -7082,7 +7261,9 @@ function buildChipEditor() {
     };
     _ceRefs.name.addEventListener('input', commitName);
     _ceRefs.name.addEventListener('focus', () => { _ceRefs.name.select(); scrollChipHexIntoView(); });
-    _ceRefs.name.addEventListener('keydown', e => { if (e.key === 'Enter') _ceRefs.name.blur(); });
+    // The name is free text: an Enter that confirms an IME conversion (Japanese, Chinese…) must
+    // not also leave the field.
+    _ceRefs.name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) _ceRefs.name.blur(); });
     // Leaving the field empty reverts the display to the default label (name already cleared).
     _ceRefs.name.addEventListener('blur', () => { if (!_ceRefs.name.value.trim()) _ceRefs.name.value = defaultLabel(); });
     if (_ceRefs.nameReset) {
@@ -7114,7 +7295,7 @@ function toggleChipEditorDropdown() {
 
 function buildChipEditorDropdown() {
   const dd = _ceRefs.dropdown;
-  dd.innerHTML = '';
+  dd.replaceChildren();
   // The rounded shell stays put; this inner element is what scrolls (avoids the
   // transparent-corner flash a rounded overflow:auto box shows on fast scroll).
   const scroll = document.createElement('div');
@@ -7562,7 +7743,7 @@ function chipEditorRenderPreview() {
     const eBg = comp(bL, bAl, uL);
     return [comp(tL, tAl, eBg), eBg];
   };
-  _ceRefs.badges.innerHTML = '';
+  _ceRefs.badges.replaceChildren();
   if (contrastLockMode === 'apca') {
     // APCA mode: the WCAG readouts give way to the APCA verdicts — Lc value,
     // official usage tier, and the chosen-font verdict (same helpers as the
@@ -7641,8 +7822,16 @@ function openChipEditor(idx) {
   if (_ceIdx === idx) return; // already editing this chip → stay open (no toggle)
   if (_ceIdx !== null) { closeChipEditor(true, () => openChipEditor(idx)); return; }
   if (!palette[idx]) return;
+  // A close animation may still be pending (tap away, then straight onto another chip's pencil).
+  // Finish it now rather than cancelling it: cancelling dropped its re-render (the chip just
+  // renamed kept its old label), its rail-transition cleanup and any queued follow-up.
+  if (_ceCloseFinish) {
+    clearTimeout(_ceCloseTimer);
+    _ceCloseFinish();
+    if (_ceIdx !== null) { openChipEditor(idx); return; } // the follow-up opened another editor
+    if (!palette[idx]) return;
+  }
   if (!_ceEl) buildChipEditor();
-  clearTimeout(_ceCloseTimer);
   _ceEl.classList.remove('chip-editor--closing');
   _ceIdx = idx;
   _ceOrigHex = palette[idx].hex;
@@ -7727,11 +7916,14 @@ function closeChipEditor(skipRender, afterClose) {
   closeChipEditorDropdown();
   const idx = _ceIdx;
   // A committed re-edit (Done / tap-away keeps the change) is undoable: record the
-  // pre-edit palette (this chip back at its original hex). Cancel reverts the hex
+  // pre-edit palette (this chip back at its original hex AND name). Cancel reverts both
   // first, so no change is seen here and nothing is recorded.
-  if (_ceOrigHex !== null && palette[idx] && palette[idx].hex !== _ceOrigHex) {
+  if (_ceOrigHex !== null && palette[idx]
+      && (palette[idx].hex !== _ceOrigHex || palette[idx].name !== _ceOrigName)) {
     const pre = _clonePalette();
-    pre[idx] = { ...pre[idx], hex: _ceOrigHex };
+    const orig = { ...pre[idx], hex: _ceOrigHex };
+    if (_ceOrigName !== undefined) orig.name = _ceOrigName; else delete orig.name;
+    pre[idx] = orig;
     pushPaletteHistory(pre);
   }
   _ceIdx = null;
@@ -7740,9 +7932,14 @@ function closeChipEditor(skipRender, afterClose) {
   _ceOrigName = undefined;
   savePalette();
   const chipEl = paletteRail.querySelector(`.palette-chip[data-idx="${idx}"]`);
-  if (chipEl) chipEl.classList.remove('editing');
+  if (chipEl) {
+    chipEl.classList.remove('editing');
+    // Show an edited name straight away: the rail isn't rebuilt when moving to another editor.
+    paintChipRank(chipEl.querySelector('.palette-chip-rank'), idx);
+  }
   clearTimeout(_ceCloseTimer);
   const removeEditor = () => {
+    _ceCloseFinish = null;
     if (_ceEl) {
       _ceEl.classList.remove('chip-editor--closing');
       if (_ceEl.parentNode) _ceEl.parentNode.removeChild(_ceEl);
@@ -7755,6 +7952,7 @@ function closeChipEditor(skipRender, afterClose) {
     removeEditor();
   } else {
     _ceEl.classList.add('chip-editor--closing');
+    _ceCloseFinish = removeEditor;
     _ceCloseTimer = setTimeout(removeEditor, 190);
   }
 }
@@ -7783,11 +7981,24 @@ function reinsertChipEditor() {
   else { _ceIdx = null; _ce = null; }
 }
 
+/** Fill a chip's name label: the user-set name, or the default rank label for its position. */
+function paintChipRank(rank, idx) {
+  const entry = palette[idx];
+  if (!rank || !entry) return;
+  const rankLabel = paletteRankLabel(paletteRankPosOf(idx));
+  const customName = entry.name;
+  rank.textContent = customName || rankLabel;
+  rank.classList.toggle('palette-chip-rank--named', !!customName);
+  rank.title = customName
+    ? `“${customName}” — used as the token name on export (edit in the color editor)`
+    : `${entry.role === 'fg' ? 'Text' : 'Background'} ${rankLabel.toLowerCase()} — used in export`;
+}
+
 function renderPalette() {
   // A small dot marks a non-empty palette (no dot when empty); the old numeric
   // count is gone, so this element carries no text.
   paletteToggleCount.hidden = palette.length === 0;
-  paletteRail.innerHTML = '';
+  paletteRail.replaceChildren();
 
   // All rail content lives in one wrapper so it can be sized just past the rail
   // on touch (min-height: 100% + 1px) — a 1px scroll range even with few colors,
@@ -7864,12 +8075,7 @@ function renderPalette() {
 
     const rank = document.createElement('span');
     rank.className = 'palette-chip-rank';
-    const customName = palette[flatIdx] && palette[flatIdx].name;
-    rank.textContent = customName || paletteRankLabel(pos);
-    rank.classList.toggle('palette-chip-rank--named', !!customName);
-    rank.title = customName
-      ? `“${customName}” — used as the token name on export (edit in the color editor)`
-      : `${label} ${paletteRankLabel(pos).toLowerCase()} — used in export`;
+    paintChipRank(rank, flatIdx);
 
     const hexLabel = document.createElement('span');
     hexLabel.className = 'palette-chip-hex';
@@ -7902,11 +8108,9 @@ function renderPalette() {
     copy.title = 'Copy hex';
     copy.setAttribute('aria-label', 'Copy hex');
     copy.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(display);
-        copy.classList.add('copied');
-        setTimeout(() => copy.classList.remove('copied'), 1200);
-      } catch (_) { /* clipboard denied */ }
+      if (!(await copyToClipboard(display))) return;
+      copy.classList.add('copied');
+      setTimeout(() => copy.classList.remove('copied'), 1200);
     });
 
     const duplicate = document.createElement('button');
@@ -7924,6 +8128,7 @@ function renderPalette() {
     remove.className = 'palette-chip-remove';
     remove.textContent = '\u00d7';
     remove.title = 'Remove from palette';
+    remove.setAttribute('aria-label', 'Remove from palette');
     remove.addEventListener('click', () => removeFromPalette(flatIdx));
 
     // Figma plugin only: fill the Figma selection with this saved colour. The web build
@@ -7975,7 +8180,7 @@ function renderPalettePreviews() {
     const section = document.getElementById(id + '-palette-section');
     const host    = document.getElementById(id + '-palette');
     if (!section || !host) continue;
-    host.innerHTML = '';
+    host.replaceChildren();
     section.hidden = palette.length === 0;
     if (!palette.length) continue;
     textColors.forEach(({ hex }) => {
@@ -8012,10 +8217,16 @@ document.getElementById('pin-custom').addEventListener('click', () => {
 });
 document.getElementById('palette-clear').addEventListener('click', () => {
   if (!palette.length) return;
-  recordPaletteHistory();
-  palette = [];
-  savePalette();
-  renderPalette();
+  const commit = () => {
+    recordPaletteHistory();
+    palette = [];
+    savePalette();
+    renderPalette();
+  };
+  // Close an open editor first (keyboard activation doesn't pass through the tap-away
+  // handler), or its outside-tap listeners would stay attached to a chip that is gone.
+  if (_ceIdx !== null) closeChipEditor(true, commit);
+  else commit();
 });
 
 document.getElementById('palette-undo').addEventListener('click', undoPalette);
@@ -8080,6 +8291,18 @@ function showCvdSnack(text) {
     ['⇧ ↑ ↓',      'On a slider / value field: step ×10'],
   ];
   let _helpEl = null, _helpOpen = false, _helpPrevFocus = null;
+  // While the dialog is open the rest of the page is inert, so Tab can't walk out of it into the
+  // UI behind (it declares aria-modal). Only what THIS dialog made inert is released on close.
+  let _helpInerted = [];
+  function setHelpInert(on) {
+    if (on) {
+      _helpInerted = /** @type {HTMLElement[]} */ ([...document.body.children]).filter(el => el !== _helpEl && !el.inert);
+      _helpInerted.forEach(el => { el.inert = true; });
+    } else {
+      _helpInerted.forEach(el => { el.inert = false; });
+      _helpInerted = [];
+    }
+  }
   function buildHelp() {
     const root = document.createElement('div');
     root.className = 'kbd-help';
@@ -8114,6 +8337,7 @@ function showCvdSnack(text) {
     if (!_helpOpen) return;
     _helpOpen = false;
     if (_helpEl) _helpEl.classList.remove('show');
+    setHelpInert(false); // before restoring focus — an inert element can't take it
     if (_helpPrevFocus && _helpPrevFocus.focus) { try { _helpPrevFocus.focus(); } catch (e) {} }
   }
   function toggleShortcutHelp() {
@@ -8121,6 +8345,7 @@ function showCvdSnack(text) {
     if (!_helpEl) _helpEl = buildHelp();
     _helpPrevFocus = document.activeElement;
     _helpOpen = true; _helpEl.classList.add('show');
+    setHelpInert(true);
     const c = _helpEl.querySelector('.kbd-help-close'); if (c) c.focus();
   }
 
@@ -8130,6 +8355,7 @@ function showCvdSnack(text) {
   const clickSel  = sel => { const b = document.querySelector(sel); if (b) b.click(); };
 
   document.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229) return; // mid-IME conversion: Enter / Escape belong to the IME
     if (e.key === 'Escape') {
       const modal = document.getElementById('about-modal');
       if (modal && !modal.hidden) return;                     // About modal: its own Escape handler
@@ -8269,7 +8495,17 @@ try {
       if (/^([0-9a-f]{6}|[0-9a-f]{8})$/.test(t)) return { hex: '#' + t, role: 'bg' };
       return null;
     }).filter(Boolean));
-    if (fromUrl.length) { palette = fromUrl; savePalette(); }
+    // The shared palette is shown for this page load but NOT written to storage: opening a
+    // link must never replace the recipient's saved palette (it is adopted only by their first
+    // palette edit, via savePalette()). Share links carry colours and roles, not names — so a
+    // link to the palette you already have keeps your own copy (and its names) as is. Otherwise
+    // your palette goes on the undo stack: Undo brings it back, Redo returns to the shared one.
+    const same = fromUrl.length === palette.length
+      && fromUrl.every((e, i) => e.hex === palette[i].hex && e.role === palette[i].role);
+    if (fromUrl.length && !same) {
+      if (palette.length) pushPaletteHistory(_clonePalette());
+      palette = fromUrl;
+    }
   }
 } catch (e) { console.warn('Failed to parse palette from share URL; ignoring it:', e); }
 renderPalette();
