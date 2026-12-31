@@ -101,7 +101,7 @@
     "applicationCategory": "DesignApplication",
     "applicationSubCategory": "Accessibility Tool",
     "operatingSystem": "Web",
-    "softwareVersion": "2.12.20",
+    "softwareVersion": "2.12.21",
     "browserRequirements": "Requires JavaScript and WebGL",
     "inLanguage": "en",
     "isAccessibleForFree": true,
@@ -201,7 +201,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.12.20</span>
+    <span class="app-version">ver. 2.12.21</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
@@ -253,21 +253,21 @@
         </div>
         <div class="settings-divider"></div>
         <div class="settings-toggle-row">
-          <span class="settings-row-label">Include # in hex</span>
+          <label class="settings-row-label" for="strip-hash-checkbox">Include # in hex</label>
           <label class="toggle-switch">
             <input type="checkbox" id="strip-hash-checkbox" checked>
             <span class="toggle-track"><span class="toggle-thumb"></span></span>
           </label>
         </div>
         <div class="settings-toggle-row">
-          <span class="settings-row-label">Colors in share link</span>
+          <label class="settings-row-label" for="share-state-checkbox">Colors in share link</label>
           <label class="toggle-switch">
             <input type="checkbox" id="share-state-checkbox" checked>
             <span class="toggle-track"><span class="toggle-thumb"></span></span>
           </label>
         </div>
         <div class="settings-toggle-row">
-          <span class="settings-row-label">Theme in share link</span>
+          <label class="settings-row-label" for="share-theme-checkbox">Theme in share link</label>
           <label class="toggle-switch">
             <input type="checkbox" id="share-theme-checkbox" checked>
             <span class="toggle-track"><span class="toggle-thumb"></span></span>
@@ -306,8 +306,8 @@
             </div>
           </div>
           <div class="custom-hex-wrap underlay-hexwrap">
-            <input type="text" class="custom-hex-input" id="underlay-hex" maxlength="7" spellcheck="false" placeholder="#FFFFFF">
-            <span class="custom-hex-copy-icon" id="underlay-hex-copy" title="Copy hex" aria-label="Copy hex" role="button"></span>
+            <input type="text" class="custom-hex-input" id="underlay-hex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#FFFFFF" aria-label="Page underlay color hex">
+            <button type="button" class="custom-hex-copy-icon" id="underlay-hex-copy" title="Copy hex" aria-label="Copy page underlay hex"></button>
           </div>
         </div>
         <div class="settings-divider"></div>
@@ -383,7 +383,7 @@
           <button type="button" class="hex-eyedropper" id="swatch-eyedropper" title="Pick a color from the screen" aria-label="Pick a color from the screen" hidden>
             <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m15 5 4 4M8.5 15.5 15 9l-1.5-1.5-6.5 6.5v1.5H8.5ZM15 9l1.9-1.9a1.5 1.5 0 0 0 0-2.1l0 0a1.5 1.5 0 0 0-2.1 0L13 6.9"/></svg>
           </button>
-          <span class="custom-hex-copy-icon swatch-hex-copy" id="swatch-hex-copy" title="Copy hex" aria-label="Copy hex" role="button"></span>
+          <button type="button" class="custom-hex-copy-icon swatch-hex-copy" id="swatch-hex-copy" title="Copy hex" aria-label="Copy text color hex"></button>
         </div>
       </div>
       <div class="data-grid">
@@ -643,11 +643,11 @@
           </button>
         </div>
         <div class="custom-hex-wrap">
-          <input type="text" id="custom-hex-input" class="custom-hex-input" value="#66001B" maxlength="9" spellcheck="false" placeholder="#000000">
+          <input type="text" id="custom-hex-input" class="custom-hex-input" value="#66001B" maxlength="9" spellcheck="false" autocomplete="off" placeholder="#000000" aria-label="Background color hex">
           <button type="button" class="hex-eyedropper" id="custom-eyedropper" title="Pick a color from the screen" aria-label="Pick a color from the screen" hidden>
             <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m15 5 4 4M8.5 15.5 15 9l-1.5-1.5-6.5 6.5v1.5H8.5ZM15 9l1.9-1.9a1.5 1.5 0 0 0 0-2.1l0 0a1.5 1.5 0 0 0-2.1 0L13 6.9"/></svg>
           </button>
-          <span class="custom-hex-copy-icon" id="custom-hex-copy-icon" title="Copy hex"></span>
+          <button type="button" class="custom-hex-copy-icon" id="custom-hex-copy-icon" title="Copy hex" aria-label="Copy background color hex"></button>
         </div>
       </div>
       <!-- Col 2: Color / Gray sliders (tab-switched) -->
@@ -909,8 +909,8 @@
       </div>
     </div>
     <div class="custom-hex-wrap chip-editor-hexwrap">
-      <input type="text" class="custom-hex-input chip-editor-hex" maxlength="9" spellcheck="false" placeholder="#000000">
-      <span class="custom-hex-copy-icon chip-editor-hex-copy" title="Copy hex" aria-label="Copy hex" role="button"></span>
+      <input type="text" class="custom-hex-input chip-editor-hex" maxlength="9" spellcheck="false" autocomplete="off" placeholder="#000000" aria-label="Color hex">
+      <button type="button" class="custom-hex-copy-icon chip-editor-hex-copy" title="Copy hex" aria-label="Copy hex"></button>
     </div>
     <div class="custom-hex-wrap chip-editor-namewrap">
       <input type="text" class="custom-hex-input chip-editor-name" maxlength="40" spellcheck="false" autocomplete="off" title="Semantic name used as the token/variable name on export (e.g. accent, brand). Reset to fall back to Primary / Secondary… by list position." aria-label="Color name for export">
