@@ -34,12 +34,12 @@
   // ── Action-bar styling (reuses the app's theme vars; slim fixed bar at the bottom) ──
   var style = document.createElement('style');
   style.textContent =
-    '#figma-actions{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:0.4rem;' +
+    '#figma-actions{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;gap:0.35rem;' +
     'padding:0.4rem 1.5rem 0.4rem 0.6rem;background:var(--surface,#1b1b1f);border-top:1px solid var(--border,#333);' +
     'overflow-x:auto;scrollbar-width:none}' +
     '#figma-actions::-webkit-scrollbar{display:none}' +
     '#figma-actions button{flex:0 0 auto;font:inherit;font-size:0.72rem;letter-spacing:0.02em;white-space:nowrap;' +
-    'padding:0.3rem 0.7rem;border-radius:5px;border:1px solid var(--border,#333);background:var(--surface2,#26262b);' +
+    'padding:0.3rem 0.6rem;border-radius:5px;border:1px solid var(--border,#333);background:var(--surface2,#26262b);' +
     'color:var(--text,#eee);cursor:pointer;transition:border-color 0.12s,background 0.12s}' +
     '@media(hover:hover){#figma-actions button:hover{border-color:var(--muted,#888)}}' +
     '#figma-actions button:active{background:var(--border,#333)}' +
@@ -55,9 +55,12 @@
     '.palette-chip-figma svg{display:block}' +
     '@media(hover:hover){.palette-chip-figma:hover{opacity:1;color:var(--accent,#6cf)}}' +
     // Bottom-right drag handle to resize the plugin window.
-    '#figma-resize{position:fixed;right:0;bottom:0;z-index:10000;width:16px;height:16px;' +
-    'cursor:nwse-resize;color:var(--muted,#888);opacity:0.55;touch-action:none}' +
-    '#figma-resize svg{display:block;position:absolute;right:2px;bottom:2px;pointer-events:none}' +
+    // 24px square hit area (the drawn grip is 12px): a 16px target tucked into the window's
+    // rounded corner was hard to catch. The bar's spacing below leaves it clear of the last
+    // button at the default 540px window width.
+    '#figma-resize{position:fixed;right:0;bottom:0;z-index:10000;width:24px;height:24px;' +
+    'cursor:nwse-resize;color:var(--muted,#888);opacity:0.6;touch-action:none}' +
+    '#figma-resize svg{display:block;position:absolute;right:4px;bottom:4px;pointer-events:none}' +
     '@media(hover:hover){#figma-resize:hover{opacity:1;color:var(--accent,#6cf)}}';
   (document.head || document.documentElement).appendChild(style);
 
@@ -73,6 +76,7 @@
     window.addEventListener('message', function (ev) {
       var m = ev.data && ev.data.pluginMessage;
       if (!m) return;
+      if (m.type === 'resized') { resizeAck(); return; }
       if (m.type === 'imported') {
         // m.hex is the selection's colour; m.target picks which picker it lands in.
         if (m.target === 'bg') api.setBg(m.hex);
@@ -108,23 +112,51 @@
     resize.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" ' +
       'stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M11 4.5 4.5 11M11 8.5 8.5 11"/></svg>';
     document.body.appendChild(resize);
-    var rzOn = false;
+    // The main thread applies one resize at a time, and each one re-lays-out the whole app.
+    // Posting every pointermove (60–120 a second) queues them faster than they are applied:
+    // the window then replays the pointer's path late, trailing it by a growing distance. So:
+    //   • only the NEWEST wanted size is kept, and it is sent once per animation frame;
+    //   • at most one request is in flight — the next goes out when the main thread
+    //     acknowledges ('resized'), or after a short timeout if no acknowledgement comes.
+    // The grab offset is kept, so the window edge stays where it was caught (no initial jump).
+    var rz = null;            // {dx, dy} while dragging: pointer → window edge offset
+    var rzWant = null;        // newest size wanted, not yet sent
+    var rzSent = null;        // last size sent
+    var rzBusy = false;       // a request is in flight
+    var rzRaf = 0, rzTimer = 0;
+    function resizeFlush() {
+      rzRaf = 0;
+      if (rzBusy || !rzWant) return;
+      var s = rzWant; rzWant = null;
+      if (rzSent && rzSent.w === s.w && rzSent.h === s.h) return;
+      rzSent = s; rzBusy = true;
+      post({ type: 'resize', width: s.w, height: s.h });
+      clearTimeout(rzTimer);
+      rzTimer = setTimeout(resizeAck, 250);
+    }
+    function resizeAck() {
+      clearTimeout(rzTimer);
+      rzBusy = false;
+      if (rzWant && !rzRaf) rzRaf = requestAnimationFrame(resizeFlush);
+    }
     resize.addEventListener('pointerdown', function (e) {
-      rzOn = true;
+      rz = { dx: window.innerWidth - e.clientX, dy: window.innerHeight - e.clientY };
       if (resize.setPointerCapture) { try { resize.setPointerCapture(e.pointerId); } catch (err) {} }
       e.preventDefault();
     });
     resize.addEventListener('pointermove', function (e) {
-      if (!rzOn) return;
-      post({ type: 'resize', width: Math.ceil(e.clientX + 6), height: Math.ceil(e.clientY + 6) });
+      if (!rz) return;
+      rzWant = { w: Math.round(e.clientX + rz.dx), h: Math.round(e.clientY + rz.dy) };
+      if (!rzRaf) rzRaf = requestAnimationFrame(resizeFlush);
     });
     function endResize(e) {
-      if (!rzOn) return;
-      rzOn = false;
+      if (!rz) return;
+      rz = null; // a size still waiting in rzWant is sent by the next flush / acknowledgement
       if (resize.releasePointerCapture) { try { resize.releasePointerCapture(e.pointerId); } catch (err) {} }
     }
     resize.addEventListener('pointerup', endResize);
     resize.addEventListener('pointercancel', endResize);
+    resize.addEventListener('lostpointercapture', endResize);
 
     // Keep the footer clear of the fixed bar without piling up empty space.
     //   • Fit-zoom mode (wide window): reserve the bar's full height via --rlcw-fit-reserve,
@@ -138,6 +170,7 @@
       if (reserving) return;
       reserving = true;
       var h = bar.offsetHeight;
+      var before = document.documentElement.style.getPropertyValue('--rlcw-fit-reserve') + '|' + document.body.style.paddingBottom;
       document.documentElement.style.setProperty('--rlcw-fit-reserve', h + 'px');
       var f = document.querySelector('.copyright');
       var pad = h;
@@ -150,7 +183,10 @@
         pad = Math.max(0, Math.round(GAP + h - trailing));
       }
       document.body.style.paddingBottom = pad + 'px';
-      window.dispatchEvent(new Event('resize')); // nudge the fit logic; re-entry guarded above
+      // Nudge the fit logic only when the reserve actually changed (re-entry guarded above):
+      // during a window drag every real resize event would otherwise run all of the app's
+      // resize handlers twice.
+      if (before !== h + 'px|' + pad + 'px') window.dispatchEvent(new Event('resize'));
       reserving = false;
     }
     reserveBar();

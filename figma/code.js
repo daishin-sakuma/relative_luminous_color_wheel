@@ -40,7 +40,9 @@ function applyFill(hex) {
   let n = 0;
   for (const node of sel) {
     if ('fills' in node) {
-      node.fills = [{ type: 'SOLID', color: { r: c.r, g: c.g, b: c.b }, opacity: c.a }];
+      // The app's opacity is whole percent; an 8-digit hex carries it as n/255 (50 % → 0x80 =
+      // 50.2 %). Rounding to the nearest percent hands Figma exactly what the slider showed.
+      node.fills = [{ type: 'SOLID', color: { r: c.r, g: c.g, b: c.b }, opacity: Math.round(c.a * 100) / 100 }];
       n++;
     }
   }
@@ -176,6 +178,8 @@ function scheduleWinFlush() {
       case 'resize': {
         winSize = clampWin(msg.width, msg.height);
         figma.ui.resize(winSize.w, winSize.h);
+        // Acknowledge, so the UI sends its next size only once this one is applied.
+        figma.ui.postMessage({ type: 'resized', width: winSize.w, height: winSize.h });
         scheduleWinFlush();
         break;
       }
