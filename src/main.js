@@ -196,10 +196,41 @@ let _lsTimer = null;
 
 function flushStorage() {
   if (_lsTimer !== null) { clearTimeout(_lsTimer); _lsTimer = null; }
-  for (const [k, v] of _lsPending) {
-    try { localStorage.setItem(k, v); } catch (e) {}
+  let failed = false, wrote = false;
+  for (const [k, v] of [..._lsPending]) {
+    try { localStorage.setItem(k, v); _lsPending.delete(k); wrote = true; }
+    catch (e) { failed = true; } // kept in _lsPending: the next flush tries again
   }
-  _lsPending.clear();
+  if (failed) showStorageNotice(); else if (wrote) hideStorageNotice();
+}
+
+// Storage can refuse a write (blocked in this context, or full). The app keeps working from
+// memory, but a reload would silently bring back older colours — so say so, once, with what to
+// do about it. The notice goes away by itself as soon as a write succeeds again; "Dismiss"
+// hides it until the next failure that follows a successful save.
+let _storageNoticeEl = null, _storageNoticeDismissed = false;
+function showStorageNotice() {
+  if (_storageNoticeDismissed || (_storageNoticeEl && _storageNoticeEl.isConnected)) return;
+  if (!document.body) return;
+  if (!_storageNoticeEl) {
+    const el = document.createElement('div');
+    el.className = 'storage-notice';
+    el.setAttribute('role', 'status');
+    const msg = document.createElement('span');
+    msg.textContent = 'Cannot save in this browser right now — your changes are kept in this tab only. Copy a share link or export the palette to keep them.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'storage-notice-close';
+    btn.textContent = 'Dismiss';
+    btn.addEventListener('click', () => { _storageNoticeDismissed = true; el.remove(); });
+    el.append(msg, btn);
+    _storageNoticeEl = el;
+  }
+  document.body.appendChild(_storageNoticeEl);
+}
+function hideStorageNotice() {
+  _storageNoticeDismissed = false;
+  if (_storageNoticeEl) _storageNoticeEl.remove();
 }
 
 // ─── Share-link view: nothing is persisted until the recipient changes it ─────
@@ -322,6 +353,18 @@ function wheelLum(r, g, b) {
 function contrastRatio(l1, l2) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
+/** `x` rounded DOWN to `dp` decimals. (x·10^dp can land a hair under an integer in floating point
+    — 4.6 × 100 = 459.99999999999994 — so step up when the next value still isn't above x.) */
+function floorTo(x, dp) {
+  const k = 10 ** dp;
+  let c = Math.floor(x * k);
+  if ((c + 1) / k <= x) c++;
+  return c / k;
+}
+/** A contrast ratio as text. Verdicts compare the UNROUNDED ratio with the threshold, as WCAG
+    asks — 4.4958 fails 4.5:1 — so the text is rounded DOWN: a ratio shown as "4.50" really is
+    at least 4.5, and one that fails a threshold can never be shown as having reached it. */
+function fmtRatio(r, dp = 2) { return floorTo(r, dp).toFixed(dp); }
 
 /**
  * Binary search: find HSL lightness so wheelLum(hsl(H,S,L)) ≈ target
@@ -388,6 +431,7 @@ function findLightnessBiased(h, s, target, dir) {
     rounding is biased (away from the background's luminance), so the fg:bg contrast never dips
     below what the continuous target promises. */
 function selectedRgbBiased() { return selectedRgbAt(targetLum); }
+let _lockNudgeOff = false; // settleFreeBg(): read the text colour exactly as the sliders say
 /** The same colour as it would render at luminance `lum` (the lock uses it to ask "would the
     wheel colour change if I pinned it there?" — so it must share selectedRgbBiased's math). */
 function selectedRgbAt(lum) {
@@ -395,28 +439,48 @@ function selectedRgbAt(lum) {
   const dir = Math.sign(lum - wheelLum(...effBg));
   let l = findLightnessBiased(selHue, selSat, lum, dir);
   let rgb = hslToRgb(selHue, selSat, l);
-  // Translucent text under a met lock. The lock pinned the pair so the CONTINUOUS blend clears
-  // the target at every hue/sat (worstWheelContrast); two 8-bit roundings (this colour, then
-  // its blend) can still land the pixels a hair under it. Step the lightness away from the
-  // background — a fraction of an RGB level — until the rendered blend clears the target too.
-  // If a few steps don't do it the pair isn't at the boundary for rounding reasons: keep the
-  // exact colour rather than drift.
-  const T = selAlpha < 0.9995 && _contrastLockMet ? activeContrastTarget() : 0;
+  // A translucent pair under a met lock. The lock pinned the pair so the CONTINUOUS blend clears
+  // the target at every hue/sat (worstWheelContrast); the 8-bit roundings (this colour, the
+  // background over the underlay, then the blend) can still land the pixels a hair under it.
+  // Step the LUMINANCE away from the background — from 0.15 % of the contrast, each step half as
+  // large again — until the pair AS RENDERED clears the target in every opacity form it is
+  // exported in (lockPairRendered). The first step that works is taken, so the overshoot stays
+  // at rounding scale.
+  // WCAG must clear the target itself, unrounded: "2.998" is not 3:1. If no step does it (the
+  // colour ran into black or white first) the colour stays exact and lockShortfall() reports
+  // the miss, so the lock never claims a target the pixels don't reach.
+  const T = !_lockNudgeOff && _contrastLockMet && lockHasAlpha() ? activeContrastTarget() : 0;
   if (T > 0) {
-    const need = T - (contrastLockMode === 'apca' ? 0.5 : 0.005); // the solver's own "reached" tolerance
-    const rendered = c => renderedLockMetric(compositeRgb(c, selAlpha, effBg), effBg);
-    if (rendered(rgb) < need) {
+    const need = contrastLockMode === 'apca' ? T - 0.5 : T; // APCA: its "reached" tolerance (Lc shows as an integer)
+    const bgRgb = [cR, cG, cB];
+    if (lockPairRendered(rgb, bgRgb) < need) {
       const blend = compositeRgb(rgb, selAlpha, effBg);
       const away = Math.sign(wheelLum(...blend) - wheelLum(...effBg)) || dir || 1;
-      let l2 = l;
-      for (let i = 0; i < 6; i++) {
-        l2 = Math.max(0, Math.min(1, l2 + away / 512));
-        const c = hslToRgb(selHue, selSat, l2);
-        if (rendered(c) >= need) { rgb = c; break; }
+      // Luminance steps, not lightness steps: near a pure hue a lightness step barely moves
+      // the luminance (only the two weak channels change), and a dozen of them fell short.
+      let d = 0.0015 * (lum + 0.05);
+      for (let i = 0; i < 14; i++, d *= 1.5) {
+        const lum2 = Math.max(0, Math.min(1, lum + away * d));
+        const c = hslToRgb(selHue, selSat, findLightnessBiased(selHue, selSat, lum2, away));
+        if (lockPairRendered(c, bgRgb) >= need) { rgb = c; break; }
+        if (lum2 <= 0 || lum2 >= 1) break;
       }
     }
   }
   return rgb;
+}
+/** The active lock metric of the main pair (text on background, over the underlay) as rendered,
+    at the WORST of the opacity forms each colour is handed on in (alphaForms). The lock's
+    "reached" has to hold for the hex someone pastes AND for the rgb(… / 50%) or Figma fill
+    someone else uses — they differ by a fraction of a level, which is all it takes at a pin
+    sitting exactly on the target. */
+function lockPairRendered(textRgb, bgRgb) {
+  let worst = Infinity;
+  for (const ba of alphaForms(cAlpha)) {
+    const eb = compositeRgbExact(bgRgb, ba, underlayRgb);
+    for (const ta of alphaForms(selAlpha)) worst = Math.min(worst, renderedLockMetric(compositeRgbExact(textRgb, ta, eb), eb));
+  }
+  return worst;
 }
 /** The active lock metric of two OPAQUE 8-bit colours as rendered: WCAG ratio, or APCA |Lc|. */
 function renderedLockMetric(textRgb, bgRgb) {
@@ -469,11 +533,25 @@ function hexToRgba(hex) {
   const a = h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
   return [r, g, b, a];
 }
-/** Composite a colour (fgRgb at alpha a) over an opaque bgRgb, in sRGB. */
-function compositeRgb(fgRgb, a, bgRgb) {
+/** An opacity as the colour's 8-digit hex carries it — n/255, so 50 % is 0x80 = 50.2 %. */
+function alpha8(a) { return a >= 0.9995 ? 1 : Math.round(a * 255) / 255; }
+/** The opacities one translucent colour takes once it leaves the app: its 8-digit hex says n/255,
+    while CSS colour functions and Figma fills say a whole percent. */
+function alphaForms(a) {
+  if (a >= 0.9995) return [1];
+  const h = alpha8(a), p = Math.round(a * 100) / 100;
+  return h === p ? [h] : [h, p];
+}
+/** Composite a colour (fgRgb at EXACTLY alpha a) over an opaque bgRgb, in sRGB. */
+function compositeRgbExact(fgRgb, a, bgRgb) {
   if (a >= 0.9995) return [fgRgb[0], fgRgb[1], fgRgb[2]];
   return [0, 1, 2].map(i => Math.round(fgRgb[i] * a + bgRgb[i] * (1 - a)));
 }
+/** Composite a colour over an opaque bgRgb AS ITS HEX SAYS: the opacity is taken at the 8-bit
+    value the colour is saved, copied, shared and exported with. So the live pair (whose sliders
+    say 50 %) and the same pair read back from #rrggbb80 measure identically — the tiles, the
+    palette matrix, the chip editor and a re-check of the exported hex always agree. */
+function compositeRgb(fgRgb, a, bgRgb) { return compositeRgbExact(fgRgb, alpha8(a), bgRgb); }
 /** A background's effective opaque colour: itself if opaque, else over the white page. */
 function effBgRgb(bgRgb, bgA) { return compositeRgb(bgRgb, bgA, underlayRgb); }
 /** A text hex on a background hex AS RENDERED → [textRgb, bgRgb], both opaque. Either hex may be
@@ -1037,9 +1115,36 @@ function drawWheel(lum) {
 
 // ─── 2D fallback ──────────────────────────────────────────────────────────────
 
+// A canvas that has handed out a WebGL context can never give a 2D one. So when WebGL fails
+// AFTER the context was created (a shader that won't compile or link, or a lost context that
+// can't be rebuilt) the fallback paints a sibling canvas slipped in UNDER the wheel canvas. The
+// wheel canvas stays on top — transparent — and keeps its pointer and keyboard handlers, focus
+// ring and label.
+let _wheel2DCanvas = null;
+function wheel2DContext() {
+  let ctx = /** @type {CanvasRenderingContext2D | null} */ ((_wheel2DCanvas || wheelCanvas).getContext('2d'));
+  if (!ctx && !_wheel2DCanvas) {
+    const c = document.createElement('canvas');
+    c.id = 'wheel-2d';
+    c.width = c.height = BUF_SZ;
+    c.setAttribute('aria-hidden', 'true');
+    wheelCanvas.before(c);
+    _wheel2DCanvas = c;
+    ctx = c.getContext('2d');
+  }
+  return ctx;
+}
+/** Switch the wheel to the 2D renderer (start-up without WebGL, or WebGL gone for good). */
+function useWheel2D() {
+  glState = null;
+  _wheel2D = true;
+  if (_wheel2DCanvas) _wheel2DCanvas.hidden = false;
+  renderWheel2D(targetLum);
+}
+
 function renderWheel2D(lum) {
-  const ctx2 = /** @type {CanvasRenderingContext2D | null} */ (wheelCanvas.getContext('2d'));
-  if (!ctx2) return; // the canvas already holds a WebGL context (init failed after creating it)
+  const ctx2 = wheel2DContext();
+  if (!ctx2) return; // no 2D canvas either — nothing can be drawn
   const gen  = ++_wheel2DGen;
   // Start from what is on screen, so a re-render (luminance drag, colour-vision switch) replaces
   // the old wheel top-down instead of blanking it first.
@@ -1308,7 +1413,7 @@ function buildPreviewWcag(el) {
 // the number a user reads and the verdict beside it can never disagree, even
 // mid-drag. The frame enforces the lock BEFORE drawing and the status reads
 // hue-invariant anchors, so there are no transient wrong-side frames to hide.
-function renderPreviewWcag(el, l1, l2, bgLum, txtRgb, bgRgb, lcOverride, lockedPair) {
+function renderPreviewWcag(el, l1, l2, bgLum, txtRgb, bgRgb, lcOverride, lockedPair, actualCap) {
   const dom = _wcagDom.get(el) || buildPreviewWcag(el);
   const ratio   = contrastRatio(l1, l2);
   // Locked pair: when the lock REPORTS met, the solver has pinned this anchor pair to within
@@ -1326,8 +1431,10 @@ function renderPreviewWcag(el, l1, l2, bgLum, txtRgb, bgRgb, lcOverride, lockedP
                        ratio >= contrastLockTarget - 0.02)
     ? Math.max(ratio, contrastLockTarget) : ratio;
   // The ACTUAL measured WCAG ratio of the rendered (composited) 8-bit colours.
-  const wcagActual = (txtRgb && bgRgb)
-    ? contrastRatio(relativeLuminance(...txtRgb), relativeLuminance(...bgRgb)) : ratioJudged;
+  // `actualCap` (the main pair under a WCAG lock): the same pair in its other opacity form —
+  // the measured value is the lower of the two, so it never exceeds any exported colour's.
+  const wcagActual = Math.min(actualCap ?? Infinity, (txtRgb && bgRgb)
+    ? contrastRatio(relativeLuminance(...txtRgb), relativeLuminance(...bgRgb)) : ratioJudged);
   // The floor the label shows and the AA/AAA chips judge must NEVER exceed what the pixels
   // actually render — otherwise a chip reads "pass" while the real contrast is below threshold
   // (the "4.50:1 (4.47)" + AA-on false pass). 8-bit quantization, and the lock's target snap
@@ -1335,10 +1442,12 @@ function renderPreviewWcag(el, l1, l2, bgLum, txtRgb, bgRgb, lcOverride, lockedP
   // ratio so floor ≤ measured by construction. The flicker fix survives: when the pair really
   // clears the target the measured is ≥ it, so the min keeps the snapped floor.
   const judged = Math.min(ratioJudged, wcagActual);
-  // Judge the AA/AAA chips from the EXACT value shown (2-dp rounded), so the ratio label and its
-  // chips can never disagree at a threshold. Rounding is monotonic, so ratioShown ≤ the rounded
-  // measured value too — the displayed floor is never shown above the measured ratio.
-  const ratioShown = Number(judged.toFixed(2));
+  // The AA/AAA chips judge the UNROUNDED value (WCAG compares before rounding: 4.4958 is not
+  // 4.5:1). The label rounds DOWN (fmtRatio), so it can never show a threshold the chips say
+  // was missed — "4.49:1" beside a failed AA, "4.50:1" only when the ratio really is ≥ 4.5.
+  const ratioShown = fmtRatio(judged);
+  const actualShown = fmtRatio(wcagActual);
+  dom.judged = judged; // what the chips judge — the live-region announcement reads the same value
   const isLight = bgLum > 0.179;
   const dim     = isLight ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.55)';
 
@@ -1346,18 +1455,18 @@ function renderPreviewWcag(el, l1, l2, bgLum, txtRgb, bgRgb, lcOverride, lockedP
   if (dom.ratioEl) {
     if (apcaMode) {
       // WCAG is the non-active metric in APCA mode — just show the measured ratio.
-      dom.ratioEl.textContent = wcagActual.toFixed(2) + ':1';
-      dom.ratioEl.title = 'WCAG 2.2 contrast ratio (measured)';
+      dom.ratioEl.textContent = actualShown + ':1';
+      dom.ratioEl.title = 'WCAG 2.2 contrast ratio (measured, rounded down)';
     } else {
       // WCAG active: main = the guaranteed floor the badges judge (hue-invariant: a function of
       // Lum & Opacity only), parenthetical = the current measured ratio (always ≥ the floor).
-      dom.ratioEl.textContent = ratioShown.toFixed(2) + ':1 (' + wcagActual.toFixed(2) + ')';
-      dom.ratioEl.title = 'Guaranteed ≥ ' + ratioShown.toFixed(2) + ':1 at this luminance & opacity for any hue/sat (the badges judge this floor); (' + wcagActual.toFixed(2) + ') is the current measured ratio';
+      dom.ratioEl.textContent = ratioShown + ':1 (' + actualShown + ')';
+      dom.ratioEl.title = 'Guaranteed ≥ ' + ratioShown + ':1 at this luminance & opacity for any hue/sat (the badges judge this floor, unrounded); (' + actualShown + ') is the current measured ratio. Both are rounded down.';
     }
     dom.ratioEl.style.color = cvdTransformRgba(dim);
   }
   // Discrete verdict state for this frame (applied per-frame, in lockstep with labels).
-  const disc = { passes: dom.badges.map(({ threshold }) => ratioShown >= threshold), tier: '', tierTitle: '', font: null };
+  const disc = { passes: dom.badges.map(({ threshold }) => judged >= threshold), tier: '', tierTitle: '', font: null };
 
   if (dom.apcaEl) {
     if (txtRgb && bgRgb) {
@@ -1608,10 +1717,12 @@ function updatePreview(selectedHex, customHex, selectedLum, customLum) {
   const effTextA = compositeRgb(selRgb, selAlpha, effBgCustom);
   const effBgRelA = useAnchor ? bgLumAnchor() : relativeLuminance(...effBgCustom);
   const effTextRelA = useAnchor ? targetLum : relativeLuminance(...effTextA);
+  const capA = contrastLockMode === 'wcag2' && contrastLockTarget && lockHasAlpha()
+    ? lockPairRendered(selRgb, cusRgb) : undefined;
   renderPreviewWcag(
     /** @type {HTMLElement} */ (document.getElementById('pa-wcag')),
     effTextRelA, effBgRelA, relativeLuminance(...effBgCustom),
-    effTextA, effBgCustom, apcaAnchorLc('pa'), true,
+    effTextA, effBgCustom, apcaAnchorLc('pa'), true, capA,
   );
 
   // ── Tile B: custom color as TEXT on selected BACKGROUND ──
@@ -1650,10 +1761,12 @@ function updatePreview(selectedHex, customHex, selectedLum, customLum) {
     const font = (document.querySelector('#pa-wcag .preview-apca-font')?.textContent || '').trim();
     announceContrast(['Text on background, APCA', tier, font].filter(Boolean).join(' — '));
   } else {
-    const r = contrastRatio(effTextRelA, effBgRelA);
+    // The value tile A's chips judged (anchor, lock snap and measured cap included) — so the
+    // spoken verdict can never differ from the one shown.
+    const r = _wcagDom.get(document.getElementById('pa-wcag'))?.judged ?? contrastRatio(effTextRelA, effBgRelA);
     const verdict = r >= 7 ? 'passes AAA' : r >= 4.5 ? 'passes AA'
                   : r >= 3 ? 'passes AA for large text only' : 'fails AA';
-    announceContrast(`Text on background contrast ${r.toFixed(2)} to 1, ${verdict}.`);
+    announceContrast(`Text on background contrast ${fmtRatio(r)} to 1, ${verdict}.`);
   }
 }
 
@@ -1755,6 +1868,7 @@ function updateUI() {
   const customLum = relativeLuminance(cR, cG, cB);
   updatePreviewFixed(selHex, selLum);
   updatePreview(selHex, customColor, selLum, customLum);
+  syncLockShortfall();
 
   // Marker + slider tracks
   drawMarker(selX, selY);
@@ -1793,6 +1907,7 @@ let customLumSaved = null;
 let stripHash = false;
 let shareState = true;
 let shareTheme = true;
+let singleKeyShortcuts = true; // Preferences → "Single-key shortcuts" (WCAG 2.1.4: they can be turned off)
 
 // Contrast lock: 0 = off, or a WCAG 2.2 threshold ratio — 3 (large text AA /
 // UI components), 4.5 (normal AA / large AAA), 7 (normal AAA)
@@ -1947,6 +2062,30 @@ function lumStateKey() {
   return lockHasAlpha() ? `${key}|${cR},${cG},${cB}` : key;
 }
 
+/** Under a WCAG lock that reports "reached": how far the pair ON SCREEN still is from the
+    target, as { target, actual }, or null when it is there. The solver's "reached" is a promise
+    about the continuous colours; this is the check of the 8-bit ones actually shown, saved and
+    exported (in both opacity forms). It can only fail where rounding has nowhere left to go —
+    a translucent colour already at black or white. */
+function lockShortfall() {
+  if (contrastLockMode !== 'wcag2' || !contrastLockTarget || !_contrastLockMet) return null;
+  const actual = lockPairRendered(selectedRgbBiased(), [cR, cG, cB]);
+  return actual < contrastLockTarget ? { target: contrastLockTarget, actual } : null;
+}
+let _lockShortShown = false;
+/** Per frame: say so when the pair on screen misses a target the lock reports as reached. */
+function syncLockShortfall() {
+  const short = lockShortfall();
+  if (short) {
+    setContrastLockError(`Can't reach ${short.target}:1 here`,
+      `This hue and opacity render at ${fmtRatio(short.actual, 3)}:1 — 8-bit rounding leaves no colour that reaches ${short.target}:1. Change the hue, opacity or luminance.`);
+    _lockShortShown = true;
+  } else if (_lockShortShown) {
+    _lockShortShown = false;
+    if (_contrastLockMet || contrastLockMode !== 'wcag2' || !contrastLockTarget) setContrastLockError('');
+  }
+}
+
 function setContrastLockError(msg, full) {
   const el = document.getElementById('contrast-lock-error');
   if (el) { el.textContent = msg; el.title = full ?? msg; }
@@ -2070,6 +2209,7 @@ function blendLumF(T, a, E, apca) {
   return lumF([a * T[0] + b * E[0], a * T[1] + b * E[1], a * T[2] + b * E[2]], apca);
 }
 let _ringCache = null;
+let _worstCol = null; // the wheel colour the last wheelBlendMin / wheelBlendMax settled on (see effLockMetricWorst)
 /** The DARKEST blend any wheel colour of luminance `lum` can make over E. The blend is convex
     in the colour, so its minimum over the iso-luminance slice of the gamut lies on the slice's
     edge — the fully saturated ring — and only that ring needs searching. It has several local
@@ -2087,12 +2227,15 @@ function wheelBlendMin(lum, a, E, apca) {
   const dips = [];
   for (let i = 0; i < N; i++) if (v[i] <= v[(i + N - 1) % N] && v[i] <= v[(i + 1) % N]) dips.push(i);
   dips.sort((i, j) => v[i] - v[j]);
-  let best = Infinity;
+  let best = Infinity, col = null;
   for (const i of dips.slice(0, 2)) {
     let lo = (i - 1) * STEP, hi = (i + 1) * STEP;
     for (let k = 0; k < 10; k++) { const h1 = lo + (hi - lo) / 3, h2 = hi - (hi - lo) / 3; if (g(h1) < g(h2)) hi = h2; else lo = h1; }
-    best = Math.min(best, v[i], g((lo + hi) / 2));
+    const hm = (lo + hi) / 2, gm = g(hm);
+    if (v[i] < best) { best = v[i]; col = _ringCache.cols[i]; }
+    if (gm < best) { best = gm; col = wheelColorF(hm, 1, lum, apca); }
   }
+  _worstCol = col;
   return best;
 }
 /** The LIGHTEST blend any wheel colour of luminance `lum` can make over E: a single smooth
@@ -2110,6 +2253,7 @@ function wheelBlendMax(lum, a, E, apca) {
     }
     dh /= 2; ds /= 2;
   }
+  _worstCol = wheelColorF(bh, bs, lum, apca);
   return best;
 }
 /** The lowest contrast (WCAG ratio, or APCA |Lc|) between backdrop E and ANY wheel colour of
@@ -2140,9 +2284,24 @@ function effLockMetricWorst(changed, lum, apca) {
           : customMode === 'gray' ? wheelColorF(0, 0, lum, apca)
           : customMode === 'lum'  ? wheelColorF(cuHue, cuSat, lum, apca)
           :                         wheelColorF(cH, cS, lum, apca);
-  const k = cAlpha < 0.9995 ? cAlpha : 1;
-  const E = [0, 1, 2].map(i => k * B[i] + (1 - k) * underlayRgb[i] / 255);
-  return worstWheelContrast(textLum, selAlpha, E, apca);
+  // Each opacity is taken in the form that leaves the LEAST contrast (alphaForms: the hex's
+  // n/255 and the whole percent differ by up to 0.2 %). For the text that is the lower opacity —
+  // less of it over the background. The background's two forms are simply both tried.
+  const ta = Math.min(...alphaForms(selAlpha));
+  const ks = alphaForms(cAlpha);
+  const under = k => [0, 1, 2].map(i => k * B[i] + (1 - k) * underlayRgb[i] / 255);
+  _worstCol = null;
+  let worst = worstWheelContrast(textLum, ta, under(ks[0]), apca);
+  if (ks.length > 1) {
+    // The second form moves the backdrop by a fraction of a level, so the worst wheel colour is
+    // the same one: measure that colour against it instead of searching the wheel again (which
+    // would double the cost of every Lum / Opacity drag frame).
+    const E2 = under(ks[1]);
+    const g2 = ta >= 0.9995 ? textLum : _worstCol ? blendLumF(_worstCol, ta, E2, apca) : null;
+    if (g2 === null) worst = Math.min(worst, worstWheelContrast(textLum, ta, E2, apca));
+    else { const Le2 = lumF(E2, apca); worst = Math.min(worst, apca ? Math.abs(apcaLcYs(g2, Le2)) : contrastRatio(g2, Le2)); }
+  }
+  return worst;
 }
 
 /** Contrast at a candidate free-side luminance, as the lock judges it. `lum`, targetLum and
@@ -2262,6 +2421,30 @@ function applyLockAlpha(changed, desired) {
   }
 }
 
+/** The background was just pinned (the text is the side being edited) in a translucent pair.
+    Its 8-bit colour, blended over the underlay and under the text, can land the pixels a hair
+    below the target the continuous solve met. Move the BACKGROUND a little further from the
+    text — from 0.15 % of the contrast, each step half as large again — until the pair as rendered
+    clears the target, so the text the user is editing stays exactly what its sliders say. (When no step
+    does it the pin is restored; the wheel colour's own correction and lockShortfall() take over.) */
+function settleFreeBg(R, lum) {
+  _lockNudgeOff = true;
+  try {
+    const ok = () => lockPairRendered(selectedRgbBiased(), [cR, cG, cB]) >= R;
+    if (ok()) return;
+    const q = 0.0015 * (lum + 0.05);
+    const m = l => effLockMetricAt('fg', Math.max(0, Math.min(1, l)), 'wcag');
+    const away = m(lum + 4 * q) >= m(lum - 4 * q) ? 1 : -1; // the side of the boundary with MORE contrast
+    for (let i = 0, d = q; i < 14; i++, d *= 1.5) {
+      const l2 = Math.max(0, Math.min(1, lum + away * d));
+      applyLockAlpha('fg', l2);
+      if (ok()) return;
+      if (l2 <= 0 || l2 >= 1) break;
+    }
+    applyLockAlpha('fg', lum);
+  } finally { _lockNudgeOff = false; }
+}
+
 function enforceContrastLock(changed) {
   if (contrastLockMode === 'off') { _contrastLockMet = false; _lumStateKey = null; return; }
   _inEnforcement = true;
@@ -2297,6 +2480,7 @@ function _enforceContrastLockInner(changed) {
   const sol = solveLockAlpha(changed, 'wcag', R);
   _contrastLockMet = sol.reached;
   applyLockAlpha(changed, sol.lum);
+  if (sol.reached && changed === 'fg' && lockHasAlpha()) settleFreeBg(R, sol.lum);
   _lumStateKey = lumStateKey(); // post-pin state, so the settle pass and hue/sat sweeps no-op
   setContrastLockError(
     sol.reached ? '' : changed === 'fg' ? `BG can't reach ${R}:1` : `Text can't reach ${R}:1`,
@@ -2540,6 +2724,8 @@ function persistColorState() {
   saveToStorage('custom-gray-v', String(customGraySaved));
   saveToStorage('custom-color-rgb', JSON.stringify(customColorSaved));
   if (customLumSaved) saveToStorage('custom-lum-v', JSON.stringify(customLumSaved));
+  // The underlay belongs to the pair (a share link carries it): adopt it with the colours.
+  saveToStorage('underlay-rgb', JSON.stringify([underlayRgb[0], underlayRgb[1], underlayRgb[2]]));
 }
 /** Same for the interface theme (dark/light + UI hue / saturation / brightness). */
 function persistThemeState() {
@@ -3220,6 +3406,7 @@ document.addEventListener('keydown', e => {
 // display (default white). Mirrors the chip editor's 4-mode picker; Lum default.
 let _syncUnderlayHex = null; // set below; lets the # opt-out re-render this field
 let _reseedUnderlayLum = null; // set below; re-expresses the Lum readout when the luminance metric switches
+let _reseedUnderlay = null;    // set below; re-reads every underlay control after underlayRgb was set from outside (share link)
 {
   const pick = document.getElementById('underlay-picker');
   if (pick) {
@@ -3332,6 +3519,7 @@ let _reseedUnderlayLum = null; // set below; re-expresses the Lum readout when t
     // WCAG 2 ↔ APCA switches the luminance definition: the underlay colour is unchanged, but its
     // Lum number must be re-expressed in the new metric (hue / saturation are kept as they are).
     _reseedUnderlayLum = () => { lum[0] = Math.round(wheelLum(...underlayRgb) * 1000); syncAll(); };
+    _reseedUnderlay = () => { reseed(); syncAll(); };
 
     // Restore saved underlay (default stays white).
     try {
@@ -3356,6 +3544,17 @@ let _reseedUnderlayLum = null; // set below; re-expresses the Lum readout when t
     shareState = shareStateCheckbox.checked;
     try { localStorage.setItem('pref-share-state', shareState ? '1' : '0'); } catch(e) {}
   });
+}
+
+{
+  const box = /** @type {HTMLInputElement | null} */ (document.getElementById('shortcuts-checkbox'));
+  if (box) {
+    if (lsGet('pref-single-key-shortcuts') === '0') { singleKeyShortcuts = false; box.checked = false; }
+    box.addEventListener('change', () => {
+      singleKeyShortcuts = box.checked;
+      try { localStorage.setItem('pref-single-key-shortcuts', singleKeyShortcuts ? '1' : '0'); } catch(e) {}
+    });
+  }
 }
 
 {
@@ -3835,17 +4034,27 @@ try {
       lumSlider.value = String(Math.round(targetLum * 1000));
       lumValEl.value  = targetLum.toFixed(3);
     }
-    selHue   = qn('h', 0, 359) ?? selHue;
+    selHue   = qn('h', 0, 360) ?? selHue;
     selSat   = qn('s', 0, 1, 100) ?? selSat;
-    selAlpha = qn('a', 0, 1, 100) ?? selAlpha;
-    cAlpha   = qn('ca', 0, 1, 100) ?? cAlpha;
+    // A link that names a side's colour names ALL of it: a missing opacity means opaque (links
+    // made before 2.12.28 left 100 % out), never "whatever the recipient last had saved" — the
+    // same link showed 21:1 to one person and 1.84:1 to another.
+    selAlpha = qn('a', 0, 1, 100) ?? (sp.has('l') ? 1 : selAlpha);
+    cAlpha   = qn('ca', 0, 1, 100) ?? (sp.has('c') ? 1 : cAlpha);
+    // The underlay a translucent background is blended over decides its contrast too.
+    const pu = sp.get('u');
+    if (pu !== null && /^[0-9a-fA-F]{6}$/.test(pu)) {
+      const [ur, ug, ub] = hexToRgb('#' + pu);
+      underlayRgb[0] = ur; underlayRgb[1] = ug; underlayRgb[2] = ub;
+      if (_reseedUnderlay) _reseedUnderlay(); // shown for this page load; saved only with the colours (persistColorState)
+    }
     if (pm === 'color' || pm === 'lum' || pm === 'gray') customMode = pm;
     if (pc !== null && /^[0-9a-fA-F]{6}$/.test(pc)) {
       [cR, cG, cB] = hexToRgb('#' + pc);
     }
     if (customMode === 'lum') {
       cuLum = qn('cl', 0, 1, 1000) ?? cuLum;
-      cuHue = qn('ch', 0, 359) ?? cuHue;
+      cuHue = qn('ch', 0, 360) ?? cuHue;
       cuSat = qn('cs', 0, 1, 100) ?? cuSat;
       const _l = findLightnessBiased(cuHue, cuSat, cuLum, Math.sign(cuLum - targetLum));
       [cR, cG, cB] = hslToRgb(cuHue, cuSat, _l);
@@ -3872,8 +4081,7 @@ if (glState) {
   drawWheel(targetLum);
   drawHueLabels();
 } else {
-  _wheel2D = true;
-  renderWheel2D(targetLum);
+  useWheel2D();
 }
 
 // The WebGL context can be lost (GPU reset, driver hiccup, tab backgrounded on
@@ -3881,15 +4089,29 @@ if (glState) {
 // context and the wheel goes black with no recovery. Swallow the loss
 // (preventDefault is required, or the browser never fires 'restored'), drop the
 // stale state, then re-init + redraw when the context comes back.
+// If the context does not come back (no 'restored' within a few seconds, or the re-init fails)
+// the wheel would stay blank for good: switch to the 2D renderer instead, and return to WebGL
+// if a later 'restored' succeeds.
 if (glState) {
+  let lostTimer = 0;
   wheelCanvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     glState = null;
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(useWheel2D, 3000);
   }, false);
   wheelCanvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(lostTimer);
     try { glState = initGL(); }
-    catch (err) { glState = null; console.warn('WebGL restore failed:', err); }
-    if (glState) { drawWheel(targetLum); drawHueLabels(); }
+    catch (err) { glState = null; console.warn('WebGL restore failed, using the 2D canvas:', err); }
+    if (glState) {
+      _wheel2D = false;
+      _wheel2DGen++;                                    // stop a 2D render still in progress
+      if (_wheel2DCanvas) _wheel2DCanvas.hidden = true; // the WebGL wheel is back on top of it
+      drawWheel(targetLum); drawHueLabels();
+    } else {
+      useWheel2D();
+    }
   }, false);
 }
 
@@ -3899,8 +4121,9 @@ syncCustomUI();
 updateUI();
 renderCustomWheel();
 applyCustomModeTabs(customMode);
-// Contrast lock persisted from a previous session: enforce against the
-// (possibly URL-restored) state, treating the wheel side as authoritative
+// The lock always starts Off (its target is neither saved nor shared — see "Launch with each
+// mode's Off target" above), so this is a no-op at start-up; it stays as the guard for a
+// target set before this point.
 if (activeContrastTarget() > 0) enforceContrastLock(_lastTouchedSide);
 
 // ─── Mobile slider touch fix ──────────────────────────────────────────────────
@@ -3955,18 +4178,25 @@ const SHARE_TITLE = 'Relative Luminous Color Wheel';
 function buildShareUrl() {
   const p = new URLSearchParams();
   if (shareState) {
-    p.set('h', String(Math.round(selHue)));
-    p.set('s', String(Math.round(selSat * 100)));
-    p.set('l', String(Math.round(relLumOf(targetLum) * 1000)));
+    // The link must rebuild the SAME pair for whoever opens it, whatever they have saved:
+    //   • hue / saturation / luminance keep their fractions (a wheel drag or a lock pin rarely
+    //     lands on whole numbers; rounding them gave the recipient a neighbouring colour);
+    //   • both opacities are always written, 100 % included;
+    //   • the underlay a translucent background is blended over is written too.
+    const num = (x, dp) => String(+x.toFixed(dp));
+    p.set('h', num(selHue, 2));
+    p.set('s', num(selSat * 100, 2));
+    p.set('l', num(relLumOf(targetLum) * 1000, 6));
     p.set('c', toHex(cR, cG, cB).slice(1).toLowerCase());
     p.set('m', customMode);
-    if (selAlpha < 0.9995) p.set('a',  String(Math.round(selAlpha * 100)));
-    if (cAlpha   < 0.9995) p.set('ca', String(Math.round(cAlpha * 100)));
+    p.set('a',  String(Math.round(selAlpha * 100)));
+    p.set('ca', String(Math.round(cAlpha * 100)));
     if (customMode === 'lum') {
-      p.set('cl', String(Math.round(relLumOf(cuLum) * 1000)));
-      p.set('ch', String(Math.round(cuHue)));
-      p.set('cs', String(Math.round(cuSat * 100)));
+      p.set('cl', num(relLumOf(cuLum) * 1000, 6));
+      p.set('ch', num(cuHue, 2));
+      p.set('cs', num(cuSat * 100, 2));
     }
+    p.set('u', toHex(...underlayRgb).slice(1).toLowerCase());
     if (palette.length) p.set('p', palette.map(e => (e.role === 'fg' ? 'f' : 'b') + e.hex.slice(1)).join(','));
   }
   if (shareTheme) {
@@ -4124,7 +4354,7 @@ function buildExport(format) {
       ...bg.map((c, i)   => cssLine(`--color-bg-${bgKeys[i]}`, c)),
     ];
     return `:root {
-  /* text-primary vs bg-primary contrast ${ratio.toFixed(2)}:1 — relative-luminous-color-wheel.vercel.app */
+  /* text-primary vs bg-primary contrast ${fmtRatio(ratio)}:1 (rounded down) — relative-luminous-color-wheel.vercel.app */
   /* liveText: ${wheelHex} (${oklchCss(wheelHex)}), liveBg: ${customHex} (${oklchCss(customHex)}) */
 ${lines.join('\n')}
 }
@@ -4181,7 +4411,9 @@ ${lines.join('\n')}
     },
     $extensions: {
       [NS]: {
-        textBgContrastRatio: +ratio.toFixed(2),
+        // Rounded DOWN to 4 places: enough for a consumer to re-judge a threshold itself
+        // (4.4957, not a "4.5" that reads as a pass).
+        textBgContrastRatio: floorTo(ratio, 4),
         liveText: { hex: wheelHex, oklch: oklchCss(wheelHex) },
         liveBg:   { hex: customHex, oklch: oklchCss(customHex) },
       },
@@ -5197,54 +5429,32 @@ function buildScaleExport(format, colorFmt, scale, light, dark) {
   // two genuinely-different hexes map to the same family+tone (e.g. a red-family accent container
   // and the danger container both at tone 100 with slightly different hues), the later one gets a
   // numeric suffix (red-100, red-100-2) — an honest "another colour at this exact tone" rather
-  // than bumping the tone number to a value that lies about the lightness. Shared hexes dedupe;
+  // than bumping the tone number to a value that lies about the lightness. Identical hexes share one;
   // light roles are named before dark for deterministic output.
   const BASE_NAMES = {};
   const usedNames = new Set();
-  // name → the ONE canonical hex that first claimed it. Dedupe merges several near-twin hexes onto
-  // a single name, so the primitive layer must emit ONE definition per NAME (using this canonical
-  // value) — not one per hex, which duplicated the same `--color-<name>` with different values.
+  // name → the hex it stands for (one name, one colour).
   const BASE_CANON = {};
-  // Perceptual, HUE-AWARE dedupe. Two off-scale colours are "the same primitive" when they're
-  // indistinguishable to the eye — but ΔE alone can't tell a genuine near-twin (same hue, trivially
-  // different L) from two DIFFERENT hues that happen to sit at a similar ΔE. So merge when either:
-  //   • ΔE < 0.024 (~JND — clearly one colour), or
-  //   • same hue (ΔH < 4°) and ΔE < 0.032 (a near-twin differing only slightly in lightness).
-  // Different-hue colours (e.g. a brick red vs a rose red, ΔH 17–23°) are NEVER merged — they're
-  // distinct and keep separate primitives. A small WCAG contrast ratio (≈1.0) is NOT identity, so
-  // it's never the test. Alpha must match (an opaque colour ≠ its translucent twin).
-  const oklchOf = hex => rgbToOklch(...hexToRgb(hex)); // [L, C, H°]
-  const labOf = hex => { const [L, C, H] = oklchOf(hex); const r = H * Math.PI / 180; return [L, C * Math.cos(r), C * Math.sin(r)]; };
-  const alphaOf = hex => hexToRgba(hex)[3];
-  const dHue = (a, b) => { let d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+  // Only IDENTICAL colours share a primitive. Near-twins (ΔE under ~0.03) used to be merged onto
+  // one name, which quietly changed the colour a role exported: the theme preview and its
+  // contrast audit showed #cce0fa while the file said #d9eaff — 6.6 % of all role references
+  // across the hue circle. What is previewed and audited must be what is exported, so a
+  // near-twin keeps its own primitive (and a "-2" suffix when it shares a family + tone).
   // BASE_NAMES is keyed by (origin, hex), NOT hex alone: a brand-derived colour (the user's picked
   // accent) and a status colour may land on the SAME 8-bit hex (e.g. a red accent whose container
   // exactly equals the danger container) yet must stay DISTINCT primitives — one `brand-red*`, one
-  // `red*`. The key prefix keeps them apart, and the dedupe below never merges across origins.
+  // `red*`. The key prefix keeps them apart.
   const nameKey = (hex, brand) => (brand ? 'brand\0' : '') + hex.toLowerCase();
-  const keyHex = k => k.startsWith('brand\0') ? k.slice(6) : k;
-  const keyBrand = k => k.startsWith('brand\0');
   const assign = (hex, brand = false) => {
     const key = nameKey(hex, brand);
     if (BASE_NAMES[key]) return;
-    const lab = labOf(hex), a = alphaOf(hex), [, C, H] = oklchOf(hex);
-    for (const k of Object.keys(BASE_NAMES)) {                 // reuse a perceptually-identical primitive
-      if (keyBrand(k) !== brand) continue;                     // NEVER merge a brand tint into a status hue, or vice versa
-      const h = keyHex(k);
-      if (Math.abs(alphaOf(h) - a) >= 0.005) continue;
-      const l2 = labOf(h), dE = Math.hypot(lab[0] - l2[0], lab[1] - l2[1], lab[2] - l2[2]);
-      const [, C2, H2] = oklchOf(h);
-      const sameHue = C > 0.02 && C2 > 0.02 && dHue(H, H2) < 4;
-      if (dE < 0.024 || (sameHue && dE < 0.032)) { BASE_NAMES[key] = BASE_NAMES[k]; return; }
-    }
     const p = colorNameParts(hex, brand);
     const base = p.fixed ? p.fixed : (p.family + '-' + p.tone + (p.aSuf || ''));
     let name = base, i = 2;
     while (usedNames.has(name)) name = base + '-' + (i++); // honest tone kept; suffix only on a real same-tone/different-hue clash
     usedNames.add(name); BASE_NAMES[key] = name; BASE_CANON[name] = hex; // record the canonical hex for this name
   };
-  // Unique base primitives actually referenced, as [name, canonicalHex] — one per NAME (dedupe
-  // merges collapse to one). Grouped BY FAMILY (alphabetical), then light→dark within each family —
+  // Unique base primitives actually referenced, as [name, hex] — one per NAME. Grouped BY FAMILY (alphabetical), then light→dark within each family —
   // so the flat CSS/Tailwind primitive list reads the same way the DTCG tree nests it (all `red-*`
   // together, all `blue-*` together …) instead of interleaving hues in one global light→dark ramp,
   // which made a family's tones hard to scan. famKey strips the trailing tone / alpha suffix.
@@ -5549,8 +5759,8 @@ function lpWcagVerdict(txtHex, bgHex) {
   const cls = r >= 4.5 ? 'pass' : r >= 3 ? 'warn' : 'fail';
   return {
     cls,
-    cell: r >= 10 ? r.toFixed(0) : r.toFixed(1), // compact for a matrix cell (e.g. 6.2, 13)
-    full: r.toFixed(2) + ':1',                   // precise, for the checklist + tooltips
+    cell: r >= 10 ? fmtRatio(r, 0) : fmtRatio(r, 1), // compact for a matrix cell (e.g. 6.2, 13); rounded down like every ratio
+    full: fmtRatio(r) + ':1',                        // precise, for the checklist + tooltips
     levels: wcagLevels(r),
   };
 }
@@ -5639,21 +5849,25 @@ function renderPaletteLayout() {
   const liveBg   = toHexA(cR, cG, cB, cAlpha).toLowerCase();
   const saved = palette.length > 0;
 
-  // Dress the SAME semantic mock the Scales preview uses, but sourced from the palette by NAME
-  // so each colour lands in the role its name implies: 'body'/'text'→text, 'muted'→muted,
-  // 'page'→bg, 'surface'→surface, 'border'→border, 'accent'→accent, 'on-accent'→accentText,
-  // 'success'/'warning'/'danger'/'info'→their status roles. Unmatched roles fall back to the
-  // first colour of that role, then the live picker pair — so a hand-pinned palette still previews.
+  // Dress the SAME semantic mock the Scales preview uses, sourced from the palette (by pinned
+  // order — see below).
   // Luminance of a colour as it shows on the page (a translucent one composited over the underlay).
   const lumOf = hex => { const [r, g, b, a] = hexToRgba(hex); return relativeLuminance(...compositeRgb([r, g, b], a, underlayRgb)); };
   const wrap = hex => ({ hex, lum: lumOf(hex) });
   // `bestFgOn` picks the most-contrasting saved TEXT colour to sit on `overHex` (falling back to the
   // picker's TEXT colour when the Text palette is empty) — used only to keep derived on-colours
   // legible, never to place a colour by name.
-  const bestFgOn = overHex => {
+  // Each candidate is measured AS RENDERED ON that surface (text composited over it), not as two
+  // colours each laid on the underlay: a fully transparent #ffffff00 "contrasts" with black at
+  // 21:1 on a white underlay yet is invisible on it (1:1), and used to win. When even the best
+  // candidate is below 4.5:1 the surface is remembered, so the preview can say so.
+  const weakOn = [];
+  const bestFgOn = (overHex, what) => {
     let best = null, bestC = -1;
-    for (const e of palette) if (e.role === 'fg') { const cc = contrastRatio(lumOf(e.hex), lumOf(overHex)); if (cc > bestC) { bestC = cc; best = e.hex; } }
-    return best || liveText;
+    for (const e of palette) if (e.role === 'fg') { const cc = renderedContrastRatio(e.hex, overHex); if (cc > bestC) { bestC = cc; best = e.hex; } }
+    if (!best) { best = liveText; bestC = renderedContrastRatio(liveText, overHex); }
+    if (bestC < 4.5) weakOn.push(`${what} (best ${fmtRatio(bestC)}:1)`);
+    return best;
   };
 
   // Dress the mock from the palette by PINNED ORDER, not by name: users name swatches however they
@@ -5680,15 +5894,21 @@ function renderPaletteLayout() {
   th.surface    = th.surface    || wrap(bgHex);
   th.muted      = th.muted      || wrap(textHex);
   th.accent     = th.accent     || wrap(bg[bg.length - 1] || bgHex);
-  th.accentText = th.accentText || wrap(bestFgOn(th.accent.hex));
+  th.accentText = th.accentText || wrap(bestFgOn(th.accent.hex, 'accent'));
   th.border     = th.border     || wrap((th.muted && th.muted.hex) || textHex);
   // Any container filled without an explicit on-colour gets a contrast-derived one so text stays legible.
   [['accentContainer', 'accentContainerText'], ...STATES.map(s => [s + 'Container', s + 'OnContainer'])]
-    .forEach(([cKey, onKey]) => { if (th[cKey] && !th[onKey]) th[onKey] = wrap(bestFgOn(th[cKey].hex)); });
+    .forEach(([cKey, onKey]) => { if (th[cKey] && !th[onKey]) th[onKey] = wrap(bestFgOn(th[cKey].hex, cKey.replace(/Container$/, ' container'))); });
 
   if (!saved) {
     layoutPreviewEl.appendChild(lpEl('div', 'lp-hint',
       'Showing the current picker pair. Pin colours — or save a theme from Scales — to preview your palette used by role here.'));
+  }
+  if (weakOn.length) {
+    const warn = lpEl('div', 'lp-hint lp-hint--warn',
+      'No Text colour reaches 4.5:1 on: ' + weakOn.join(', ') + '. The text shown there is the best available and may be hard to read — pin a Text colour for it.');
+    warn.setAttribute('role', 'note');
+    layoutPreviewEl.appendChild(warn);
   }
 
   layoutPreviewEl.appendChild(buildThemeView(th, saved ? '© 2026 Aurora — your palette' : '© 2026 Aurora — live pair'));
@@ -7356,6 +7576,8 @@ function buildChipEditor() {
   });
   _ceRefs.cancel.addEventListener('click', () => cancelChipEditor());
   _ceRefs.done.addEventListener('click', () => closeChipEditor());
+  _ceRefs.moveBtns = /** @type {HTMLButtonElement[]} */ ([..._ceEl.querySelectorAll('[data-move]')]);
+  _ceRefs.moveBtns.forEach(b => b.addEventListener('click', () => moveEditedChip(b.dataset.move)));
   // Match the main TEXT hex field exactly: typing live-applies to the wheel/preview and keeps
   // the shorthand you typed (syncChipEditorHex is guarded on activeElement, so it won't reformat
   // mid-keystroke); Enter/blur expand "000"/"fff" to full hex (or revert an invalid value).
@@ -7824,9 +8046,10 @@ function partnerHex() {
   const list = partnerList();
   if (list.length) return list[_cePartner % list.length];
   // Nothing saved in the opposite role → fall back to that role's main picker
+  // WITH its opacity: a 25 % black text on white is 1.84:1, not the 21:1 of opaque black.
   return _ce.role === 'fg'
-    ? toHex(cR, cG, cB)               // editing text → compare against main background
-    : toHex(...selectedRgbBiased());  // editing background → compare against main wheel text
+    ? toHexA(cR, cG, cB, cAlpha)                   // editing text → compare against main background
+    : toHexA(...selectedRgbBiased(), selAlpha);    // editing background → compare against main wheel text
 }
 
 function chipEditorRenderPreview() {
@@ -7865,39 +8088,21 @@ function chipEditorRenderPreview() {
 
   _ceRefs.cmpRole.textContent = cmpRole + (list.length ? '' : ' (picker)');
 
-  // Luminances for the verdict → [text, background]. Both colours opaque and the EDITED side in
-  // Lum mode: its luminance is held (_ce.lum[0]), so an edited hue/sat sweep can't shift the
-  // verdict through 8-bit rounding. Other edit modes (RGB/HSL/Gray) follow the edited colour's
-  // actual luminance (contrast may change — as intended). As soon as either colour is
-  // translucent the verdict measures the blend shown above: blending is channel-wise, so its
-  // luminance really does change with the hues involved.
-  const opaquePair = textA >= 0.9995 && bgA >= 0.9995;
-  const editedHeldLum = _ce.mode === 'lum' && opaquePair;
+  // Luminances for the verdict → [text, background], always of the colours AS SAVED AND SHOWN
+  // (the 8-bit colour, blended when translucent). The edited side used to be judged from its
+  // Lum slider's held value on a 0.001 grid, so a hue/sat sweep could not shake the verdict —
+  // but that grid is coarse near black (#020202 is 0.0006, held as 0.001), and the editor then
+  // read 2.98:1 for a pair the palette matrix, the export and any checker measure at 3.01:1
+  // (or the reverse). What is saved is the hex, so the hex is what is judged, everywhere.
   const effLums = space => {
     const lumOf = rgb => space === 'ys' ? apcaY(...rgb) : relativeLuminance(...rgb);
-    if (!opaquePair) return [lumOf(effText), lumOf(effBg)];
-    const editedL = editedHeldLum ? _ce.lum[0] / 1000 : lumOf(editedRgb);
-    const partnerL = lumOf([pr, pg, pb]);
-    return _ce.role === 'bg' ? [partnerL, editedL] : [editedL, partnerL];
+    return [lumOf(effText), lumOf(effBg)];
   };
   _ceRefs.badges.replaceChildren();
   if (contrastLockMode === 'apca') {
     // APCA mode: the WCAG readouts give way to the APCA verdicts — Lc value,
     // official usage tier, and the chosen-font verdict (same helpers as the
     // main contrast tiles, so both always agree).
-    //
-    // Both sides are read on the same milli-Ys grid — round(Ys*1000)/1000 —
-    // and this gives two properties at once:
-    //   • Symmetry: the SAME pair reads identically whether the TEXT chip or
-    //     the BG chip is open. At load _ce.lum[0] = round(wheelLum*1000), so the
-    //     edited side already lives on that grid; quantizing the partner to
-    //     match means neither side carries extra rounding the other lacks.
-    //   • Hue/Sat stability: in Lum mode luminance is LOCKED, so the edited
-    //     side is judged from its held target (_ce.lum[0]/1000), which does not
-    //     move when only Hue or Saturation change — sweeping them can no longer
-    //     shake the verdict across a threshold via 8-bit hex quantization. The
-    //     other modes (RGB/HSL/Gray) don't hold luminance, so there the edited
-    //     side follows its actual quantized colour.
     const [tYs, bYs] = effLums('ys');
     const lc = apcaLcYs(tYs, bYs);
     const lcAbs = Math.abs(lc);
@@ -7914,7 +8119,7 @@ function chipEditorRenderPreview() {
   _ceRefs.apcaFont.textContent = '';
   const [tRel, bRel] = effLums('rel');
   const ratio = contrastRatio(tRel, bRel);
-  _ceRefs.ratio.textContent = ratio.toFixed(2) + ':1';
+  _ceRefs.ratio.textContent = fmtRatio(ratio) + ':1';
   // Show the WCAG 2.2 ratio thresholds (3:1 large text / UI, 4.5:1 normal AA,
   // 7:1 AAA) so each use case can be checked; each lights up when the pair meets it.
   for (const [lbl, thr] of [['3:1', 3], ['4.5:1', 4.5], ['7:1', 7]]) {
@@ -7987,6 +8192,7 @@ function openChipEditor(idx) {
   syncChipEditorControls();
   // Always show the effective name: the user-set name, or the default position label.
   if (_ceRefs && _ceRefs.name) _ceRefs.name.value = entry.name || paletteRankLabel(paletteRankPosOf(idx));
+  syncChipEditorMove();
   chipEditorRenderPreview();
   const chipEl = paletteRail.querySelector(`.palette-chip[data-idx="${idx}"]`);
   if (chipEl) { chipEl.classList.add('editing'); chipEl.after(_ceEl); }
@@ -8092,6 +8298,77 @@ function closeChipEditor(skipRender, afterClose) {
     _ceCloseFinish = removeEditor;
     _ceCloseTimer = setTimeout(removeEditor, 190);
   }
+}
+
+// ─── Reorder without dragging ─────────────────────────────────────────────────
+// Dragging a chip by its grip is the only pointer way to reorder, and the grip is hidden from
+// assistive technology. The order matters — it decides which role a colour plays in the theme
+// preview and the export — so the editor offers the same moves as plain buttons (keyboard,
+// switch access, a single tap): up / down within the group, or across to the other group.
+function editedChipPlace() {
+  const entry = palette[_ceIdx];
+  const items = palette.filter(e => e.role === entry.role);
+  return { entry, role: entry.role, items, from: items.indexOf(entry), otherCount: palette.length - items.length };
+}
+function syncChipEditorMove() {
+  if (!_ceRefs || !_ceRefs.moveBtns || _ceIdx === null || !palette[_ceIdx]) return;
+  const { role, items, from, otherCount } = editedChipPlace();
+  const other = role === 'fg' ? 'Background' : 'Text';
+  for (const b of _ceRefs.moveBtns) {
+    const kind = b.dataset.move;
+    if (kind === 'up')        { b.disabled = from <= 0;                b.title = b.disabled ? 'Already first in its group' : 'Move one place up'; }
+    else if (kind === 'down') { b.disabled = from >= items.length - 1; b.title = b.disabled ? 'Already last in its group' : 'Move one place down'; }
+    else {
+      b.textContent = role === 'fg' ? 'To BG' : 'To Text';
+      b.disabled = otherCount >= PALETTE_ROLE_MAX;
+      b.title = b.disabled ? `${other} already holds ${PALETTE_ROLE_MAX} colours` : `Move to the end of the ${other} group`;
+      b.setAttribute('aria-label', `Move to ${other} colours`);
+    }
+  }
+}
+function moveEditedChip(kind) {
+  if (_ceIdx === null || !palette[_ceIdx]) return;
+  const { entry, role, items, from, otherCount } = editedChipPlace();
+  let dstRole = role, to;
+  if (kind === 'role') {
+    if (otherCount >= PALETTE_ROLE_MAX) return;
+    dstRole = role === 'fg' ? 'bg' : 'fg';
+    to = otherCount;                                   // the end of the other group
+  } else {
+    to = from + (kind === 'up' ? -1 : 1);
+    if (to < 0 || to >= items.length) return;
+  }
+  // An edit in progress becomes its own undo step first (as Done would record it), so Undo
+  // takes back the move alone and a second Undo the edit.
+  if (_ceOrigHex !== null && (entry.hex !== _ceOrigHex || entry.name !== _ceOrigName)) {
+    const pre = _clonePalette();
+    const orig = { ...pre[_ceIdx], hex: _ceOrigHex };
+    if (_ceOrigName !== undefined) orig.name = _ceOrigName; else delete orig.name;
+    pre[_ceIdx] = orig;
+    pushPaletteHistory(pre);
+  }
+  _ceOrigHex = entry.hex;
+  _ceOrigName = entry.name;
+  recordPaletteHistory();
+  reorderAcrossRoles(role, from, dstRole, to);          // keeps the entry object, so the editor follows it
+  _ceIdx = palette.indexOf(entry);
+  _ce.role = entry.role;
+  _cePartner = 0;
+  renderPalette();                                      // rebuilds the rail and re-attaches the editor under the moved chip
+  if (_ceIdx === null) return;
+  if (_ceRefs.name && !entry.name) _ceRefs.name.value = paletteRankLabel(paletteRankPosOf(_ceIdx)); // default label follows the position
+  syncChipEditorMove();
+  chipEditorRenderPreview();
+  // Keep the keyboard where it was so the move can be repeated; if that button just became
+  // unavailable (first / last place reached) go to one that still works.
+  const btns = _ceRefs.moveBtns;
+  const same = btns.find(b => b.dataset.move === kind);
+  const next = same && !same.disabled ? same : btns.find(b => !b.disabled) || _ceRefs.done;
+  if (next) next.focus({ preventScroll: true });
+  centerChipEditorInRail(true);
+  const pos = palette.filter(e => e.role === entry.role).indexOf(entry) + 1;
+  const total = palette.filter(e => e.role === entry.role).length;
+  announceContrast(`Moved to ${entry.role === 'fg' ? 'Text' : 'Background'} colours, position ${pos} of ${total}.`);
 }
 
 function cancelChipEditor() {
@@ -8404,6 +8681,7 @@ function showCvdSnack(text) {
     ['[',          'Toggle the palette sidebar'],
     ['← → ↑ ↓',    'Wheel focused: hue (←→) & saturation (↑↓); ⇧ for ×10'],
     ['⇧ ↑ ↓',      'On a slider / value field: step ×10'],
+    ['Off',        'Single-letter keys can be turned off in Preferences'],
   ];
   let _helpEl = null, _helpOpen = false, _helpPrevFocus = null;
   // While the dialog is open the rest of the page is inert, so Tab can't walk out of it into the
@@ -8499,6 +8777,10 @@ function showCvdSnack(text) {
     const inText = !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable ||
       (el.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'color'].includes(/** @type {HTMLInputElement} */(el).type)));
     if (inText) return;
+    // Single-character shortcuts can be switched off in Preferences (WCAG 2.1.4 — speech input
+    // and stray key presses otherwise pin colours or flip settings), and never auto-repeat:
+    // holding P must not fill the palette.
+    if (!singleKeyShortcuts || e.repeat) return;
     // Commands still run while the ? cheat-sheet is open. Ones that reveal/act on another surface
     // (pin → opens the palette sidebar, [ → toggles it) close the sheet first so the result is
     // visible; in-place toggles (theme, CVD, lock metric/target, eyedropper) leave it open so the

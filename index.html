@@ -37,8 +37,16 @@
 
   <!-- Vercel Analytics & Speed Insights -->
   <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
     (function() {
+      // A share link carries the colors in its query string. Report the page without it.
+      function bare(e) {
+        try { var u = new URL(e.url); u.search = ''; u.hash = ''; e = Object.assign({}, e, { url: u.toString() }); } catch (x) {}
+        return e;
+      }
+      window.va('beforeSend', bare);
+      window.si('beforeSend', bare);
       if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') return;
       var s1 = document.createElement('script');
       s1.src = '/_vercel/insights/script.js';
@@ -101,7 +109,7 @@
     "applicationCategory": "DesignApplication",
     "applicationSubCategory": "Accessibility Tool",
     "operatingSystem": "Web",
-    "softwareVersion": "2.13.0-beta.42",
+    "softwareVersion": "2.13.0-beta.43",
     "browserRequirements": "Requires JavaScript and WebGL",
     "inLanguage": "en",
     "isAccessibleForFree": true,
@@ -201,7 +209,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.13.0-beta.42</span>
+    <span class="app-version">ver. 2.13.0-beta.43</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
@@ -273,6 +281,14 @@
             <span class="toggle-track"><span class="toggle-thumb"></span></span>
           </label>
         </div>
+        <div class="settings-toggle-row">
+          <label class="settings-row-label" for="shortcuts-checkbox" title="Single-key shortcuts: P / Shift+P pin a color, D theme, V vision, L lock metric, 0–4 lock target, I eyedropper, [ palette, ? help. Turn off if stray keys or speech input trigger them. Escape and Ctrl/⌘+Z keep working.">Single-key shortcuts</label>
+          <label class="toggle-switch">
+            <input type="checkbox" id="shortcuts-checkbox" checked>
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </label>
+        </div>
+        <p class="settings-note" id="share-link-note">A share link carries both colors with their opacity, the underlay, and the palette colors and roles (not their names). Lock settings are not shared. The link address contains those colors.</p>
         <div class="settings-divider"></div>
         <div class="settings-row-label">Underlay</div>
         <div class="underlay-picker" id="underlay-picker">
@@ -1035,6 +1051,13 @@ The name and trademarks of copyright holders may NOT be used in advertising or p
            badges above are cleared in APCA mode). :empty hides these otherwise. -->
       <div class="chip-editor-apca-tier"></div>
       <div class="chip-editor-apca-font"></div>
+    </div>
+    <!-- Reordering without dragging (keyboard, switch, or a single tap): the order decides
+         which role a colour plays in the theme preview and the export. -->
+    <div class="chip-editor-move" role="group" aria-label="Move this color">
+      <button type="button" class="chip-editor-move-btn" data-move="up">Move up</button>
+      <button type="button" class="chip-editor-move-btn" data-move="down">Move down</button>
+      <button type="button" class="chip-editor-move-btn" data-move="role">To BG</button>
     </div>
     <div class="chip-editor-actions">
       <button type="button" class="chip-editor-cancel">Cancel</button>
