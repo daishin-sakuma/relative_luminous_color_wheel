@@ -44,7 +44,7 @@ function wireValInput(input, min, max, step, parse, format, applyState, cyclic =
       const cur = parse(input.value);
       const delta = (e.key === 'ArrowUp' ? step : -step) * (e.shiftKey ? 10 : 1); // Shift = 10× the min unit
       apply((isFinite(cur) ? cur : 0) + delta);
-    } else if (e.key === 'Enter' && !e.isComposing) { commit(); input.blur(); }
+    } else if (e.key === 'Enter' && !e.isComposing) { input.blur(); } // the blur handler commits — once
   });
 }
 
