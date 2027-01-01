@@ -20,8 +20,13 @@ function cspInlineScriptCheck() {
         try {
           const cfg = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'))
           csp = cfg.headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value
-        } catch {
-          return // no vercel.json / no CSP header (e.g. a local desktop build): nothing to check
+        } catch (err) {
+          // Without the header there is nothing to compare against — and a deploy built that way
+          // would ship inline scripts the live CSP may block. Fail, unless the build says it is
+          // not for the web host (RLCW_SKIP_CSP_CHECK=1, e.g. a local desktop build).
+          if (process.env.RLCW_SKIP_CSP_CHECK === '1') return
+          throw new Error('Cannot read the Content-Security-Policy from vercel.json (' + err.message + '). ' +
+            'Restore it, or set RLCW_SKIP_CSP_CHECK=1 for a build that is not deployed to the web host.')
         }
         const missing = hashes.filter(h => !csp.includes(h))
         if (missing.length) {

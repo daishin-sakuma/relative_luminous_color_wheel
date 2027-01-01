@@ -253,6 +253,7 @@ header {
 }
 
 #wheel,
+#wheel-2d,
 #overlay {
   display: block;
   width: 360px;
@@ -1516,6 +1517,29 @@ body.palette-open .palette-toggle { opacity: 1; color: var(--text); }
 .chip-editor-apca-tier:empty, .chip-editor-apca-font:empty { display: none; }
 /* Cancel/Done: two independent buttons, each filling half the row with a gap
    between; Done is filled to read as the primary action, Cancel is outlined. */
+/* Reorder without dragging: up / down / across groups. */
+.chip-editor-move {
+  display: flex;
+  gap: var(--space-5);
+  width: 100%;
+}
+.chip-editor-move-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--space-7) var(--space-3);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--ls-3);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--dur-base);
+}
+.chip-editor-move-btn:disabled { opacity: 0.4; cursor: default; }
+@media (hover: hover) { .chip-editor-move-btn:not(:disabled):hover { opacity: 0.8; } }
 .chip-editor-actions {
   display: flex;
   gap: var(--space-8);
@@ -2234,6 +2258,7 @@ body.about-modal-open { overflow: hidden; }
 .lp-theme-card-body { font-size: var(--fs-xs); line-height: var(--lh-normal); }
 .lp-theme-card-link { font-size: var(--fs-xs); font-weight: 600; margin-top: auto; text-decoration: underline; text-underline-offset: 2px; }
 .lp-hint { font-size: var(--fs-sm); line-height: var(--lh-normal); color: var(--muted); }
+.lp-hint--warn { color: var(--text); border-left: 2px solid currentColor; padding-left: var(--space-8); margin-top: var(--space-5); }
 /* Status messages — success/warning/danger/info used as foreground on a surface panel. */
 .lp-alerts { margin: 0 var(--space-11) var(--space-3); border: 1px solid; border-radius: var(--r-lg); padding: var(--space-8) var(--space-9); display: flex; flex-direction: column; gap: var(--space-6); }
 .lp-alert { display: flex; align-items: flex-start; gap: var(--space-7); font-size: var(--fs-xs); line-height: var(--lh-normal); }
@@ -2310,6 +2335,27 @@ body.about-modal-open { overflow: hidden; }
   transition: opacity var(--dur-base) ease, transform var(--dur-base) ease, visibility var(--dur-base);
 }
 .cvd-snack.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+/* "Can't save" notice (storage blocked or full) — stays until a save succeeds or it is dismissed. */
+.storage-notice {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-13));
+  transform: translateX(-50%); z-index: calc(var(--z-modal) + 6);
+  display: flex; align-items: center; gap: var(--space-9);
+  width: max-content; max-width: min(34rem, calc(100vw - 2rem));
+  padding: var(--space-8) var(--space-10);
+  background: var(--surface2); color: var(--text);
+  border: 1px solid var(--text); border-radius: var(--r-lg);
+  font-size: var(--fs-sm); line-height: var(--lh-normal);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+}
+.storage-notice-close {
+  flex: none; padding: var(--space-4) var(--space-8);
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+  border: 1px solid currentColor; border-radius: var(--r-lg);
+}
+
+/* Preferences: a short explanatory line under a group of switches. */
+.settings-note { margin: var(--space-3) 0 0; font-size: var(--fs-xs); line-height: var(--lh-normal); color: var(--muted); }
 
 /* Focusable wheel (arrow-key control) — show a ring only for keyboard focus. */
 #wheel:focus { outline: none; }
@@ -2844,7 +2890,7 @@ body.about-modal-open { overflow: hidden; }
   #app-wrapper { padding: var(--space-11) var(--space-13); }
   .app-body { --wheel-col: 300px; gap: var(--space-12); }
   .wheel-wrap { width: 300px; height: 300px; }
-  #wheel, #overlay { width: 300px; height: 300px; }
+  #wheel, #wheel-2d, #overlay { width: 300px; height: 300px; }
 }
 
 
@@ -2870,7 +2916,7 @@ body.about-modal-open { overflow: hidden; }
 @media (max-width: 639px) {
   #app-wrapper { padding: var(--space-12) var(--space-11) var(--space-14); gap: var(--space-12); }
   .wheel-wrap { width: 300px; height: 300px; }
-  #wheel, #overlay { width: 300px; height: 300px; }
+  #wheel, #wheel-2d, #overlay { width: 300px; height: 300px; }
   .preview-display { font-size: var(--fs-2xl); }
   .preview-tile { padding: var(--space-11) var(--space-11); gap: var(--space-6); }
 }
@@ -2917,6 +2963,7 @@ body.about-modal-open { overflow: hidden; }
   .app-body { container-type: inline-size; --wheel-col: clamp(260px, 28cqw, 600px); }
   .wheel-wrap,
   #wheel,
+  #wheel-2d,
   #overlay { width: var(--wheel-col); height: var(--wheel-col); }
   /* Desktop windows are fitted by the continuous fit-to-viewport scale (a CSS
      zoom computed in JS: content height ÷ window height), which replaces the
