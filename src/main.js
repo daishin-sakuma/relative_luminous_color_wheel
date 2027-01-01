@@ -21,6 +21,21 @@ function setValIfBlurred(id, str) {
 }
 
 /**
+ * Select a field's whole value when it gains focus, so typing replaces it.
+ * A select() made in the focus handler is enough for the keyboard, and for a mouse press in
+ * Chromium and Firefox. In WebKit the mouseup that ends the press then collapses the selection
+ * to a caret, so that one mouseup's default action is cancelled. Only the press that focused
+ * the field is affected: a drag still selects a range, and a click in a field that already
+ * has focus still places the caret.
+ */
+function selectAllOnFocus(input) {
+  let pressFocused = false;
+  input.addEventListener('pointerdown', () => { pressFocused = document.activeElement !== input; });
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('mouseup', e => { if (pressFocused) { pressFocused = false; e.preventDefault(); } });
+}
+
+/**
  * Wire a text <input> as an editable numeric value.
  * Focus → select all; ↑/↓ → step; Enter → commit + blur; blur → commit.
  */
@@ -36,7 +51,7 @@ function wireValInput(input, min, max, step, parse, format, applyState, cyclic =
   // writing input.value from state set by the wheel/hex) keeps the state's full precision.
   const apply = v => { const c = constrain(v); const shown = format(c); input.value = shown; applyState(parse(shown)); };
   const commit = () => { const v = parse(input.value); apply(isFinite(v) ? v : min); };
-  input.addEventListener('focus', () => input.select());
+  selectAllOnFocus(input);
   input.addEventListener('blur', commit);
   input.addEventListener('keydown', e => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -3279,7 +3294,7 @@ let _reseedUnderlayLum = null; // set below; re-expresses the Lum readout when t
       v.addEventListener('change', () => {
         commitVal(v, parseFloat(String(v.value).replace(/[^0-9.\-]/g, '')) || 0);
       });
-      v.addEventListener('focus', () => v.select());
+      selectAllOnFocus(v);
       // ↑/↓ nudge by the field's min unit (Shift = 10×) — matches the main/custom/chip fields,
       // which the underlay picker previously lacked.
       v.addEventListener('keydown', e => {
@@ -7264,7 +7279,7 @@ function buildChipEditor() {
   _ceRefs.alphaRanges.forEach(r => { r.addEventListener('input', () => onAlpha(+r.value / 100)); addSliderTouchFix(r); });
   _ceRefs.alphaVals.forEach(v => {
     v.addEventListener('change', () => { const n = parseFloat(String(v.value).replace(/[^0-9.\-]/g, '')); onAlpha((Number.isFinite(n) ? n : 100) / 100); });
-    v.addEventListener('focus', () => v.select());
+    selectAllOnFocus(v);
     v.addEventListener('keydown', e => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         // Step opacity like every other value field: ±1% (Shift = ±10%), clamped 0–100.
@@ -7301,7 +7316,7 @@ function buildChipEditor() {
   // Arrow Up/Down nudge by one unit (Shift = 10× the min unit), Enter commits.
   Object.values(_ceRefs.vals).forEach(inp => {
     inp.addEventListener('change', onChipEditorValInput);
-    inp.addEventListener('focus', () => inp.select());
+    selectAllOnFocus(inp);
     inp.addEventListener('keydown', e => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
@@ -7355,7 +7370,8 @@ function buildChipEditor() {
       savePalette();
     };
     _ceRefs.name.addEventListener('input', commitName);
-    _ceRefs.name.addEventListener('focus', () => { _ceRefs.name.select(); scrollChipHexIntoView(); });
+    selectAllOnFocus(_ceRefs.name);
+    _ceRefs.name.addEventListener('focus', () => scrollChipHexIntoView());
     // The name is free text: an Enter that confirms an IME conversion (Japanese, Chinese…) must
     // not also leave the field.
     _ceRefs.name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) _ceRefs.name.blur(); });
