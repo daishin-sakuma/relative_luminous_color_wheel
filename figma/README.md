@@ -10,8 +10,11 @@ document integration:
 - **Create variables** — turn the generated luminance-keyed tonal scale (50–950) and
   light/dark themes into Figma variable collections:
   - **… · Primitives** — primitive tokens (`50`–`950` + `base/white`, `base/black`).
-  - **… · Semantic** — semantic roles (`bg`, `surface`, `border`, `text`, `muted`, `accent`,
-    `accent-foreground`) with **Light** and **Dark** modes, each aliasing the primitives.
+  - **… · Semantic** — the 39 semantic roles of the theme export (`bg`, `surface`,
+    `surface-raised`, `border`, `border-strong`, `scrim`, `text`, `text-strong`, `muted`, the
+    `accent` group, and the `success` / `warning` / `danger` / `info` groups, each with
+    `-foreground`, `-hover`, `-active`, `-container` and `-container-foreground`) with **Light**
+    and **Dark** modes, each aliasing the primitives.
     On plans limited to one mode per collection, these ship as separate **… · Semantic (Light)**
     and **… · Semantic (Dark)** collections instead.
 

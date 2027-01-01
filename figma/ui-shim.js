@@ -43,7 +43,12 @@
     'color:var(--text,#eee);cursor:pointer;transition:border-color 0.12s,background 0.12s}' +
     '@media(hover:hover){#figma-actions button:hover{border-color:var(--muted,#888)}}' +
     '#figma-actions button:active{background:var(--border,#333)}' +
-    '#figma-actions button[data-act="variables"]{border-color:var(--accent,#6cf);color:var(--accent,#6cf)}' +
+    // The primary action is the inverted button. It must not take --accent: the app sets that to
+    // the colour being picked, so the label's contrast would follow whatever the user selects.
+    '#figma-actions button[data-act="variables"],#figma-actions button[data-act="variables"]:active{' +
+    'background:var(--text,#eee);border-color:var(--text,#eee);color:var(--ground,#111)}' +
+    '@media(hover:hover){#figma-actions button[data-act="variables"]:hover{border-color:var(--text,#eee);opacity:0.85}}' +
+    '#figma-actions button[data-act="variables"]:active{opacity:0.7}' +
     // Per-chip "apply to the Figma selection" button — matches the other chip icon-buttons.
     '.palette-chip-figma{display:flex;align-items:center;background:none;border:none;color:inherit;' +
     'cursor:pointer;line-height:1;opacity:0.55;padding:0.5rem 0.25rem;transition:opacity 0.15s}' +
