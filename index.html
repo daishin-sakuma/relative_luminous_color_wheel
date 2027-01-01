@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Relative Luminous Color Picker | WCAG 2.2 / APCA Based Color Wheel</title>
+  <title>Color Picker with Contrast Lock: WCAG 2.2 / APCA Contrast Checker | Relative Luminous Color Wheel</title>
 
   <!-- SEO -->
-  <meta name="description" content="Free accessible color picker and WCAG 2.2 / APCA contrast checker. Lock a contrast ratio and explore luminance-stable hues so the contrast never breaks, check opacity-aware (composited) contrast, then build accessible palettes and light/dark themes and export CSS, Tailwind v4, shadcn/ui or W3C design tokens — accessible by construction, right in your browser.">
-  <meta name="keywords" content="color scheme picker, color palette picker, color scheme generator, color palette generator, accessible color scheme, accessible color palette, accessible color generator, UI color picker, theme color picker, color palette for designers, web design color scheme, accessible theme colors, design system color palette, dark mode color picker, dark mode contrast checker, WCAG color palette, color wheel, color picker, relative luminance color wheel, luminance color wheel, WCAG 2.2, WCAG 2.1 AA, WCAG contrast checker, WCAG contrast ratio checker, contrast checker, color contrast tool, contrast lock, target contrast color picker, accessible color picker, contrast ratio, equal luminance, HSL color picker, hex color picker, color contrast, accessibility, color accessibility tool, ADA color contrast, Section 508 color contrast, European Accessibility Act, accessible by construction, relative luminance calculator, color blindness simulator, protanopia deuteranopia tritanopia simulation, APCA contrast, APCA contrast checker, APCA color picker, APCA Lc, APCA font size, APCA font size checker, APCA usage levels, APCA minimum font size, perceptual contrast, design tokens export, W3C design tokens, DTCG design tokens, Tailwind colors, Tailwind v4 theme, oklch color, oklch palette generator, oklch converter, hex color export, oklch color export, css custom properties export, palette undo redo, color palette history, color scale generator, tonal color palette, 50-950 color scale, light and dark theme generator, dark mode palette generator, accessible design system generator, semantic color tokens, APCA reverse lookup, lock contrast to font size, color opacity, alpha channel, transparent color contrast, semi-transparent color, translucent color contrast checker, opacity contrast checker, alpha compositing, rgba contrast, 8-digit hex, hex8 color, rgba color picker, opacity color picker, contrast over background, Style Dictionary, Style Dictionary tokens, Tokens Studio, Cobalt design tokens, design token interoperability, portable design tokens, design tokens JSON, hex color tokens, W3C DTCG format, DTCG object color, color tokens for Figma, shadcn, shadcn ui, shadcn theme, shadcn theme generator, shadcn ui colors, Material 3 color system, Material Design 3 color roles, semantic color roles, container color, on-color, surface elevation, surface container, status colors, success warning danger info colors, accent hover active states, interaction state colors, component preview, UI component gallery, button states preview, hover active disabled states, design system generator, color system generator, light and dark theme tokens">
+  <meta name="description" content="Free color picker and WCAG 2.2 / APCA contrast checker. Lock 3:1, 4.5:1 or 7:1, then explore hues that cannot break it. Opacity-aware, with accessible theme export.">
   <meta name="author" content="Daishin Sakuma">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
@@ -20,20 +19,20 @@
   <meta property="og:type"         content="website">
   <meta property="og:site_name"    content="Relative Luminous Color Wheel">
   <meta property="og:locale"       content="en_US">
-  <meta property="og:title"        content="Relative Luminous Color Picker | WCAG 2.2 / APCA Based Color Wheel">
-  <meta property="og:description"  content="Free accessible color picker and WCAG 2.2 / APCA contrast checker. Lock a contrast ratio and explore luminance-stable hues so contrast never breaks, check opacity-aware contrast, and export accessible palettes, light/dark themes and design tokens (CSS, Tailwind v4, shadcn/ui, W3C DTCG) — accessible by construction.">
-  <meta property="og:image"        content="https://relative-luminous-color-wheel.vercel.app/ogp.png">
+  <meta property="og:title"        content="Color Picker with Contrast Lock: WCAG 2.2 / APCA Contrast Checker">
+  <meta property="og:description"  content="Free color picker and WCAG 2.2 / APCA contrast checker. Lock 3:1, 4.5:1 or 7:1, then explore hues that cannot break it. Opacity-aware, with accessible theme export.">
+  <meta property="og:image"        content="https://relative-luminous-color-wheel.vercel.app/og-image.png">
   <meta property="og:image:type"   content="image/png">
   <meta property="og:image:width"  content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt"    content="Relative Luminous Color Wheel — a color picker where every hue on the wheel shares the same WCAG 2.2 luminance, with WCAG and APCA contrast locking">
+  <meta property="og:image:alt"    content="Relative Luminous Color Wheel: a color picker that locks a WCAG or APCA contrast target, with a wheel where every hue has the same luminance">
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card"        content="summary_large_image">
-  <meta name="twitter:title"       content="Relative Luminous Color Picker | WCAG 2.2 / APCA Based Color Wheel">
-  <meta name="twitter:description" content="Free accessible color picker and WCAG 2.2 / APCA contrast checker. Lock a contrast ratio and explore luminance-stable hues so contrast never breaks, check opacity-aware contrast, and export accessible palettes, light/dark themes and design tokens (CSS, Tailwind v4, shadcn/ui, W3C DTCG) — accessible by construction.">
-  <meta name="twitter:image"       content="https://relative-luminous-color-wheel.vercel.app/ogp.png">
-  <meta name="twitter:image:alt"   content="Relative Luminous Color Wheel — a color picker where every hue on the wheel shares the same WCAG 2.2 luminance, with WCAG and APCA contrast locking">
+  <meta name="twitter:title"       content="Color Picker with Contrast Lock: WCAG 2.2 / APCA Contrast Checker">
+  <meta name="twitter:description" content="Free color picker and WCAG 2.2 / APCA contrast checker. Lock 3:1, 4.5:1 or 7:1, then explore hues that cannot break it. Opacity-aware, with accessible theme export.">
+  <meta name="twitter:image"       content="https://relative-luminous-color-wheel.vercel.app/og-image.png">
+  <meta name="twitter:image:alt"   content="Relative Luminous Color Wheel: a color picker that locks a WCAG or APCA contrast target, with a wheel where every hue has the same luminance">
 
   <!-- Vercel Analytics & Speed Insights -->
   <script>
@@ -89,94 +88,142 @@
   </script>
   <meta name="google-site-verification" content="pVRFM7bCfKvQV0zh60Ucitax5O17wD_4SALwzEsgjv4" />
 
-  <!-- Structured data -->
+  <!-- Structured data: the site, the app, and the Q&A shown in the Info modal. softwareVersion is
+       bumped with every release. -->
   <script type="application/ld+json">
-  {
+{
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "Relative Luminous Color Wheel",
-    "alternateName": "Accessible Color Picker & WCAG 2.2 / APCA Contrast Checker",
-    "url": "https://relative-luminous-color-wheel.vercel.app/",
-    "description": "Free accessible color picker and WCAG 2.2 contrast checker with a contrast lock: hold a WCAG 2.2 ratio (3:1, 4.5:1, 7:1) — or an experimental APCA Lc target — while exploring hue and saturation, because every color on the wheel shares one relative luminance, so the contrast never breaks. Set opacity on any color and the contrast is measured on the composited result: a translucent color is alpha-blended over its background (a see-through background blends over a configurable page underlay) before its WCAG ratio and APCA Lc are computed, and both locks hold this visible contrast. Generate a luminance-keyed tonal scale (50–950) and ready-made light and dark themes with Material-3-style semantic roles — surfaces (background, surface, surface-2, border), text and muted, an accent with hover/active states and a soft container pair, and success/warning/danger/info status colors each with a container fill and on-color — whose contrasts are guaranteed by construction. Preview a theme as a realistic page mock or as a component gallery (buttons, inputs, badges and tables across default/hover/active/disabled), edit palettes inline, reorder with drag and drop, and export CSS, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or standards-compatible W3C design tokens (DTCG Format Module 2025.10 object color — colorSpace, components and a hex fallback that Style Dictionary, Tokens Studio and Cobalt parse directly) with an alpha channel.",
-    "applicationCategory": "DesignApplication",
-    "applicationSubCategory": "Accessibility Tool",
-    "operatingSystem": "Web",
-    "softwareVersion": "2.12.22",
-    "browserRequirements": "Requires JavaScript and WebGL",
-    "inLanguage": "en",
-    "isAccessibleForFree": true,
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "featureList": [
-      "Equal relative luminance color wheel",
-      "Target contrast lock for WCAG 2.2 ratios (3:1, 4.5:1, 7:1)",
-      "Experimental APCA perceptual lightness-contrast targets (Lc 45–90)",
-      "WCAG 2.2 AA/AAA contrast checker vs white, black, or any custom color, with saved-palette swatch previews in every contrast tile",
-      "APCA Lc readouts alongside every contrast ratio",
-      "Color palette sidebar with text/background roles, smooth in-place editing, tap-away save, cancel support, undo/redo of every palette edit, touch drag-to-close gesture, and drag & drop reordering (within groups or across roles)",
-      "Inline in-sidebar color editor (RGB/HSL/Lum/Gray) with live contrast preview, selectable opposite-role comparison (defaults to Lum mode), one-tap Done, and one-tap Cancel to revert edits",
-      "Full-app color vision simulation (protanopia, deuteranopia, tritanopia)",
-      "Export as CSS variables, a Tailwind v4 @theme block, a ready-to-paste shadcn/ui theme (:root + .dark blocks mapped to shadcn's token names), or W3C Design Tokens (DTCG Format Module 2025.10) JSON whose color $value is the spec's object form (colorSpace, components, and a hex fallback) that Style Dictionary, Tokens Studio and Cobalt parse directly (luminance under $extensions, themes as {alias} references), in your choice of OKLCH or hex, prioritizing saved swatches with live color backups",
-      "One-click accessible color-system generator: a luminance-keyed tonal scale (50-950) plus ready-made light and dark themes with Material-3-style semantic roles — surfaces (background, surface, surface-2, border), text and muted, accent with hover/active and a soft container pair, and success/warning/danger/info status colors each with a container fill and on-color — whose contrasts are guaranteed by construction",
-      "Tonal scale source options: blend the main text and background colors across the scale (gradient), or use the text or background color alone",
-      "Preview a theme (or your palette) two ways: a realistic page mock, or a component gallery showing buttons, inputs, badges and tables across default / hover / active / disabled states",
-      "Save a generated theme's full role set to the palette, import individual scale/theme colors into a role, and export the scale plus light/dark themes as CSS custom properties, a Tailwind v4 @theme block, a shadcn/ui theme, or W3C design tokens (JSON) — OKLCH or hex — with the semantic theme layer referencing the scale by alias only",
-      "APCA reverse lookup: choose a font size and weight and lock the contrast to the exact Lc that font needs",
-      "Per-color opacity on the main text, custom background, and every saved palette color, with the alpha control placed alongside luminance because opacity — unlike hue and saturation — changes contrast",
-      "Composited (alpha-blended) contrast checking: translucent colors are blended over their background before the WCAG ratio and APCA Lc are measured, and a see-through background composites over a configurable page underlay color set in Preferences",
-      "WCAG and APCA contrast locks that hold the visible, composited contrast at any opacity for every hue and saturation on the wheel (the pair is pinned for the worst-blending hue) — landing on the closest achievable pair and flagging when a target is physically unreachable at the chosen opacity",
-      "Opacity preserved through export: 8-digit #RRGGBBAA hex, rgba() and oklch() with an alpha channel, and alpha-ready design tokens; hex inputs accept 3/4/6/8-digit shorthand",
-      "Accessible color scheme and dark-mode palette builder",
-      "HSL, RGBA (with alpha percentage) and HEX color values",
-      "Shareable color state via URL"
-    ],
-    "keywords": "accessible color picker, WCAG contrast checker, contrast lock, WCAG 2.2 AA, APCA, accessible color palette, color scale generator, tonal palette, light and dark theme generator, design system colors, color blindness simulator, color vision simulation, design tokens, W3C DTCG, Style Dictionary, Tokens Studio, portable design tokens, color opacity, alpha channel, transparent color contrast, translucent contrast checker, rgba contrast, 8-digit hex",
-    "author": {
-      "@type": "Person",
-      "name": "Daishin Sakuma"
-    },
-    "image": "https://relative-luminous-color-wheel.vercel.app/ogp.png"
-  }
-  </script>
-
-  <!-- FAQ structured data — mirrors the Q&A in the Info modal -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
+    "@graph": [
       {
-        "@type": "Question",
-        "name": "How do I check color contrast for WCAG 2.2 AA and AAA?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Pick two colors and read the live ratio with AA/AAA badges — 4.5:1 for normal text, 3:1 for large text and UI components, 7:1 for AAA — against white, black, or a custom color. Set a target and the contrast lock holds it while you explore." }
+        "@type": "WebSite",
+        "@id": "https://relative-luminous-color-wheel.vercel.app/#website",
+        "url": "https://relative-luminous-color-wheel.vercel.app/",
+        "name": "Relative Luminous Color Wheel",
+        "alternateName": [
+          "Relative Luminous Color Picker",
+          "RLCW"
+        ],
+        "inLanguage": [
+          "en",
+          "ja"
+        ],
+        "publisher": {
+          "@id": "https://relative-luminous-color-wheel.vercel.app/#author"
+        }
       },
       {
-        "@type": "Question",
-        "name": "What is APCA, and how does it differ from WCAG 2.2 contrast?",
-        "acceptedAnswer": { "@type": "Answer", "text": "APCA (the WCAG 3 working-draft method) scores perceptual lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard." }
+        "@type": "WebApplication",
+        "@id": "https://relative-luminous-color-wheel.vercel.app/#app",
+        "name": "Relative Luminous Color Wheel",
+        "alternateName": [
+          "Relative Luminous Color Picker",
+          "Color Picker with Contrast Lock"
+        ],
+        "url": "https://relative-luminous-color-wheel.vercel.app/",
+        "description": "Free color picker and WCAG 2.2 / APCA contrast checker with a contrast lock. Every color on the wheel shares one relative luminance, so a locked ratio (3:1, 4.5:1, 7:1) or APCA Lc target holds while you explore hue and saturation. Semi-transparent colors are measured on the alpha-blended result. Builds palettes, a 50–950 tonal scale and light and dark themes, and exports CSS variables, a Tailwind v4 theme, a shadcn/ui theme or W3C design tokens.",
+        "applicationCategory": "DesignApplication",
+        "applicationSubCategory": "Accessibility Tool",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript. WebGL is used when available.",
+        "softwareVersion": "2.12.23",
+        "datePublished": "2026-07-01",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "license": "https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/LICENSE",
+        "sameAs": [
+          "https://github.com/daishin-sakuma/relative_luminous_color_wheel"
+        ],
+        "softwareHelp": {
+          "@type": "CreativeWork",
+          "name": "Guides",
+          "url": "https://relative-luminous-color-wheel.vercel.app/guides/"
+        },
+        "image": "https://relative-luminous-color-wheel.vercel.app/og-image.png",
+        "screenshot": "https://relative-luminous-color-wheel.vercel.app/guide/overview.webp",
+        "author": {
+          "@type": "Person",
+          "@id": "https://relative-luminous-color-wheel.vercel.app/#author",
+          "name": "Daishin Sakuma",
+          "url": "https://github.com/daishin-sakuma"
+        },
+        "isPartOf": {
+          "@id": "https://relative-luminous-color-wheel.vercel.app/#website"
+        },
+        "featureList": [
+          "Color wheel on which every hue and saturation has the same WCAG relative luminance",
+          "Contrast lock for WCAG 2.2 ratios (3:1, 4.5:1, 7:1)",
+          "Contrast lock for APCA Lc targets (45, 60, 75, 90), or the Lc a font size and weight needs",
+          "WCAG 2.2 AA/AAA results against white, black and a custom color, with APCA Lc beside every ratio",
+          "Contrast of semi-transparent colors measured on the alpha-blended result, over a configurable page underlay",
+          "Locks that hold the visible contrast at any opacity, for every hue and saturation on the wheel",
+          "Color vision simulation (protanopia, deuteranopia, tritanopia) across the whole interface",
+          "Palette with text and background roles, inline editing, drag-and-drop reordering, undo and redo",
+          "Tonal scale (50–950) and light and dark themes with semantic roles whose contrasts are solved, not checked afterwards",
+          "Theme preview as a page mock and a component gallery (default, hover, active, disabled)",
+          "Export as CSS custom properties, a Tailwind v4 @theme block, a shadcn/ui theme or W3C design tokens (DTCG 2025.10), in OKLCH or hex, with alpha",
+          "HEX, 8-digit HEX, HSL and RGBA values with one-click copy",
+          "Share links that carry colors, palette and theme in the URL",
+          "Runs entirely in the browser: no account, no upload"
+        ]
       },
       {
-        "@type": "Question",
-        "name": "Which contrast ratio do I need?",
-        "acceptedAnswer": { "@type": "Answer", "text": "WCAG 2.2 AA requires 4.5:1 for normal text and 3:1 for large text and UI components; AAA requires 7:1. Lock any of these and the wheel keeps every reachable hue at or above it." }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I check contrast for semi-transparent (opacity) colors?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set opacity on any color and contrast is measured on the composited (alpha-blended) result — over its background or a configurable page underlay — so the ratio and APCA Lc reflect what is actually visible." }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I simulate color blindness?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes — protanopia, deuteranopia and tritanopia are simulated across the entire interface, including the wheel, palette, generated themes and previews." }
-      },
-      {
-        "@type": "Question",
-        "name": "How do I export my palette or theme to CSS, Tailwind, shadcn or design tokens?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Generate a tonal scale (50–950) plus light and dark themes, then export CSS custom properties, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or W3C design tokens (DTCG JSON) — in OKLCH or hex, with alpha." }
+        "@type": "FAQPage",
+        "@id": "https://relative-luminous-color-wheel.vercel.app/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I check color contrast for WCAG 2.2 AA and AAA?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pick two colors and read the live ratio with AA/AAA badges — 4.5:1 for normal text, 3:1 for large text and UI components, 7:1 for AAA — against white, black, or a custom color. Set a target and the contrast lock holds it while you explore."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is APCA, and how does it differ from WCAG 2.2 contrast?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "APCA is a perceptual contrast method, developed as a candidate for WCAG 3, that scores lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which contrast ratio do I need?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "WCAG 2.2 AA requires 4.5:1 for normal text and 3:1 for large text and UI components; AAA requires 7:1. Lock any of these and the wheel keeps every reachable hue at or above it."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I check contrast for semi-transparent (opacity) colors?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Set opacity on any color and contrast is measured on the composited (alpha-blended) result — over its background or a configurable page underlay — so the ratio and APCA Lc reflect what is actually visible."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I simulate color blindness?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes — protanopia, deuteranopia and tritanopia are simulated across the entire interface, including the wheel, palette, generated themes and previews."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I export my palette or theme to CSS, Tailwind, shadcn or design tokens?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Generate a tonal scale (50–950) plus light and dark themes, then export CSS custom properties, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or W3C design tokens (DTCG JSON) — in OKLCH or hex, with alpha."
+            }
+          }
+        ]
       }
     ]
   }
@@ -201,7 +248,7 @@
 <header>
   <h1 class="wordmark">Relative Luminous Color Wheel</h1>
   <div class="header-right">
-    <span class="app-version">ver. 2.12.22</span>
+    <span class="app-version">ver. 2.12.23</span>
     <div class="settings-wrap layout-wrap">
       <button class="theme-toggle" id="layout-btn" title="Layout Preview" aria-label="Preview the palette in a real layout, and generate an accessible tonal scale and light/dark theme">
         <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
@@ -756,7 +803,7 @@
     <div class="about-modal-scroll">
       <div class="about-body">
         <p>
-          <strong>Relative Luminous Color Picker</strong> is a free, private <strong>accessible color
+          <strong>Relative Luminous Color Wheel</strong> is a free, private <strong>accessible color
           picker</strong> and <strong>WCAG 2.2 / APCA contrast checker</strong> built on a luminance-locked
           color wheel. Every color on the wheel shares one relative luminance, so once you lock a contrast
           target the pair can't fall below it — accessible color <strong>by construction</strong>, not by
@@ -773,7 +820,7 @@
         <p><strong>How do I check color contrast for WCAG 2.2 AA and AAA?</strong><br>
           Pick two colors and read the live ratio with AA/AAA badges — 4.5:1 for normal text, 3:1 for large text and UI components, 7:1 for AAA — against white, black, or a custom color. Set a target and the contrast lock holds it while you explore.</p>
         <p><strong>What is APCA, and how does it differ from WCAG 2.2 contrast?</strong><br>
-          APCA (the WCAG 3 working-draft method) scores perceptual lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard.</p>
+          APCA is a perceptual contrast method, developed as a candidate for WCAG 3, that scores lightness contrast (Lc) and factors in font size and weight. This tool shows APCA Lc beside every WCAG 2.2 ratio, with the official usage levels and minimum font sizes. WCAG 2.2 stays the normative standard.</p>
         <p><strong>Which contrast ratio do I need?</strong><br>
           WCAG 2.2 AA requires 4.5:1 for normal text and 3:1 for large text and UI components; AAA requires 7:1. Lock any of these and the wheel keeps every reachable hue at or above it.</p>
         <p><strong>Can I check contrast for semi-transparent (opacity) colors?</strong><br>
@@ -782,6 +829,15 @@
           Yes — protanopia, deuteranopia and tritanopia are simulated across the entire interface, including the wheel, palette, generated themes and previews.</p>
         <p><strong>How do I export my palette or theme to CSS, Tailwind, shadcn or design tokens?</strong><br>
           Generate a tonal scale (50–950) plus light and dark themes, then export CSS custom properties, a Tailwind v4 theme, a ready-to-paste shadcn/ui theme, or W3C design tokens (DTCG JSON) — in OKLCH or hex, with alpha.</p>
+        <h3>Guides</h3>
+        <ul>
+          <li><a href="/guides/contrast-lock/">Color picker with a contrast ratio lock</a> — find every color that passes 3:1, 4.5:1 or 7:1 on a background</li>
+          <li><a href="/guides/equal-luminance-color-wheel/">Equal-luminance color wheel</a> — relative luminance and the contrast formula</li>
+          <li><a href="/guides/apca-color-picker/">APCA color picker and contrast checker</a> — pick colors against an Lc target</li>
+          <li><a href="/guides/contrast-checker-with-opacity/">Contrast checker with opacity</a> — semi-transparent colors, measured as painted</li>
+          <li><a href="/guides/accessible-theme-generator/">Accessible theme generator</a> — Tailwind v4, shadcn/ui, dark mode and design tokens</li>
+          <li><a href="/ja/" lang="ja" hreflang="ja">日本語ガイド</a></li>
+        </ul>
         <p>Keyboard shortcuts: press <strong>?</strong> at any time to open the full list.</p>
         <p class="about-fineprint">
           WCAG 2.1/2.2 AA is the level referenced by the ADA and the European Accessibility Act; APCA
@@ -804,7 +860,7 @@
     </div>
     <div class="about-modal-scroll licenses" tabindex="-1">
         <p>
-          Relative Luminous Color Picker is open source under the
+          Relative Luminous Color Wheel is open source under the
           <a href="https://github.com/daishin-sakuma/relative_luminous_color_wheel/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>.
           It is built with the font, icons and algorithm below. Each one remains under its own license. The
           <a href="/THIRD-PARTY-LICENSES.txt" target="_blank" rel="noopener noreferrer">full license texts</a> include the copyright notices.
@@ -847,7 +903,7 @@
   </div>
 </div>
 
-<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="#licenses" data-modal-open="licenses-modal">Licenses</a> · <a href="#info" data-modal-open="about-modal">Info</a></footer>
+<footer class="copyright"><a href="https://fxx.huruike.com/projects/relative-luminous-color-wheel.html" target="_blank" rel="noopener noreferrer">MIT © Daishin Sakuma.</a> · <a href="#licenses" data-modal-open="licenses-modal">Licenses</a> · <a href="#info" data-modal-open="about-modal">Info</a> · <a href="/guides/">Guides</a> · <a href="/ja/" lang="ja" hreflang="ja">日本語</a></footer>
 
 </div>
 

@@ -1,0 +1,100 @@
+<!--
+{
+  "title": "コントラストチェッカー付きカラーピッカー（WCAG 2.2・APCA 対応／無料）",
+  "description": "コントラスト比を先に決めてから色を選べる無料のカラーピッカー兼コントラストチェッカー。WCAG 2.2（AA・AAA）と APCA に対応し、半透明の色の判定、色覚シミュレーション、Tailwind・shadcn/ui・デザイントークンへの書き出しができます。",
+  "nav": "日本語ガイド",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/overview.webp"
+}
+-->
+    <h1>コントラスト比を固定できるカラーピッカー・コントラストチェッカー</h1>
+    <p class="lead">
+      Relative Luminous Color Wheel は、無料で使えるカラーピッカー兼コントラストチェッカーです。色を選んでからコントラスト比を確かめるのではなく、先にコントラスト比を決めます。ホイールに並ぶ色は、どれを選んでもその比を満たします。
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">ツールを開く</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=183&amp;c=ffffff&amp;m=color">例を開く：白背景に 4.5:1 の青い文字</a>
+    </div>
+
+    <figure>
+      <img src="/guide/overview.webp" width="1350" height="940" alt="Relative Luminous Color Wheel の画面。すべての色相が同じ輝度で描かれたカラーホイールの横に、選んだ色を白・黒・任意の背景色に重ねたプレビューが並び、それぞれに WCAG のコントラスト比と APCA の Lc 値が表示されている。">
+      <figcaption>ホイール上の色はすべて相対輝度が同じなので、背景に対するコントラスト比も同じになります。</figcaption>
+    </figure>
+
+    <h2>できること</h2>
+    <ul>
+      <li><strong>コントラスト比を固定したまま色を選べます。</strong>3:1・4.5:1・7:1（または APCA の Lc 値）を固定すると、色相や彩度をどう動かしても比がそれを下回りません。</li>
+      <li><strong>白・黒・任意の色に対する判定を同時に確認できます。</strong>WCAG 2.2 の AA・AAA の合否と、APCA の Lc 値が並んで表示されます。</li>
+      <li><strong>半透明の色を、実際に描画される色で測ります。</strong>背景と合成してからコントラスト比を計算します。</li>
+      <li><strong>色覚シミュレーションができます。</strong>1 型（P 型）・2 型（D 型）・3 型（T 型）2 色覚の見え方を、画面全体に適用します。</li>
+      <li><strong>配色をそのまま実装に渡せます。</strong>パレット、50〜950 のトーンスケール、ライト／ダークのテーマを作り、CSS 変数・Tailwind v4・shadcn/ui・W3C デザイントークンとして書き出せます。</li>
+    </ul>
+    <p>すべてブラウザーの中で動作します。アカウント登録は不要で、選んだ色が外部に送信されることはありません。</p>
+    <p class="note">ツールの画面表示は英語です。主なラベルの意味は、このページの「<a href="#labels">画面のラベル</a>」にまとめています。</p>
+
+    <h2>使い方ガイド</h2>
+    <ul class="cards">
+      <li><a href="{{guide:contrast-lock}}">コントラスト比を固定できるカラーピッカー</a><span>背景色に対して 3:1・4.5:1・7:1 を満たす色を、一色ずつ試さずにまとめて探します。</span></li>
+      <li><a href="{{guide:equal-luminance-color-wheel}}">等輝度カラーホイールと相対輝度の計算</a><span>相対輝度とコントラスト比の計算式と、同じ輝度の色が同じコントラスト比になる理由。</span></li>
+      <li><a href="{{guide:apca-color-picker}}">APCA コントラストチェッカー・カラーピッカー</a><span>Lc の目標値や、フォントサイズとウェイトに必要な Lc に合わせて色を選びます。</span></li>
+      <li><a href="{{guide:contrast-checker-with-opacity}}">不透明度（透過）を含むコントラスト比のチェック</a><span>rgba など半透明の色の測り方と、半透明にすると色相で結果が変わる理由。</span></li>
+      <li><a href="{{guide:accessible-theme-generator}}">アクセシブルな配色・テーマの生成</a><span>2 色からトーンスケールとライト／ダークテーマを作り、Tailwind v4・shadcn/ui・デザイントークンに書き出します。</span></li>
+    </ul>
+
+    <h2>WCAG 2.2 が求めるコントラスト比</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">比</th><th scope="col">対象</th><th scope="col">達成基準</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td>大きな文字（レベル AA）、UI コンポーネントとグラフィック</td><td>1.4.3、1.4.11</td></tr>
+          <tr><th scope="row">4.5:1</th><td>通常の大きさの文字（レベル AA）、大きな文字（レベル AAA）</td><td>1.4.3、1.4.6</td></tr>
+          <tr><th scope="row">7:1</th><td>通常の大きさの文字（レベル AAA）</td><td>1.4.6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      「大きな文字」は 18 ポイント（24 CSS ピクセル）以上、太字なら 14 ポイント（約 18.7 CSS ピクセル）以上の文字です。日本語の全角文字については、ウェブアクセシビリティ基盤委員会（WAIC）が公開している解説書で、22 ポイント以上（太字なら 18 ポイント以上）が同等のサイズとされています。
+    </p>
+    <p>
+      JIS X 8341-3:2016 は WCAG 2.0 と同じ内容の規格です。文字のコントラストを定める達成基準 1.4.3（4.5:1）と 1.4.6（7:1）の数値は、WCAG 2.0 から 2.2 まで変わっていません。UI コンポーネントなどに 3:1 を求める 1.4.11 は、WCAG 2.1 で追加された基準です。
+    </p>
+
+    <h2 id="labels">画面のラベル</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">画面の表示</th><th scope="col">意味</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row" lang="en">Target Relative Luminance</th><td>ホイール全体の相対輝度（0＝黒、1＝白）</td></tr>
+          <tr><th scope="row" lang="en">Opacity</th><td>文字色の不透明度</td></tr>
+          <tr><th scope="row" lang="en">Hue / Saturation</th><td>色相／彩度</td></tr>
+          <tr><th scope="row" lang="en">vs White &amp; Black</th><td>白背景・黒背景に重ねたときの判定</td></tr>
+          <tr><th scope="row" lang="en">vs Custom</th><td>任意の色と組み合わせたときの判定。コントラスト比の固定もここで設定します</td></tr>
+          <tr><th scope="row" lang="en">WCAG 2 / APCA</th><td>固定する指標の切り替え</td></tr>
+          <tr><th scope="row" lang="en">Off / 3:1 / 4.5:1 / 7:1</th><td>固定するコントラスト比（Off で解除）</td></tr>
+          <tr><th scope="row" lang="en">Darker / Mid / Lighter</th><td>自動で調整される側の色を、暗い側・中間寄り・明るい側のどれにするか</td></tr>
+          <tr><th scope="row" lang="en">Color / Lum / Gray</th><td>比較色の指定方法（RGB・HSL／相対輝度／無彩色）</td></tr>
+          <tr><th scope="row" lang="en">Preferences → Vision</th><td>色覚シミュレーション（Prot・Deut・Trit）</td></tr>
+          <tr><th scope="row" lang="en">Preferences → Underlay</th><td>半透明の背景の下にあるページの色</td></tr>
+          <tr><th scope="row" lang="en">Layout Preview</th><td>配色をページの見本で確認し、スケールとテーマを生成する画面</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="faq">
+      <h2>よくある質問</h2>
+      <h3>WCAG 2.2 の AA・AAA を満たしているかは、どう確認しますか。</h3>
+      <p>2 色を選ぶと、コントラスト比と、通常の文字・大きな文字・UI コンポーネントそれぞれの AA／AAA の合否がその場で表示されます。白・黒・任意の色との組み合わせを同時に確認できます。目標の比を固定しておけば、色を動かしてもその比が保たれます（<a href="{{guide:contrast-lock}}">コントラスト比の固定</a>）。</p>
+      <h3>APCA とは何ですか。WCAG 2.2 のコントラスト比とどう違いますか。</h3>
+      <p>APCA は、知覚される明るさの差（Lc）を見積もる新しい計算方法で、フォントのサイズとウェイトも考慮します。WCAG 3 の候補として開発されたもので、現時点ではどの W3C 規格にも含まれていません。規格への適合を示すときの基準は WCAG 2.2 です。このツールでは両方の値を並べて確認できます（<a href="{{guide:apca-color-picker}}">APCA のガイド</a>）。</p>
+      <h3>半透明の色も判定できますか。</h3>
+      <p>できます。文字色・背景色・保存した色のどれにも不透明度を設定できます。コントラスト比は、ブラウザーが実際に描画する合成後の色で計算します（<a href="{{guide:contrast-checker-with-opacity}}">不透明度とコントラスト</a>）。</p>
+      <h3>ここで合格すれば、WCAG に適合したことになりますか。</h3>
+      <p>確認できるのは「その 2 色が比を満たす」ことまでです。適合するかどうかは、文字の大きさ、コンポーネントの状態、画像の上の文字など、色の使われ方にも左右されます。コントラスト以外の達成基準もあるため、アクセシビリティ試験の代わりにはなりません。</p>
+      <h3>無料ですか。データはどこに保存されますか。</h3>
+      <p>無料で、MIT ライセンスのオープンソースです。色・パレット・設定は、お使いのブラウザーの中にだけ保存されます。共有リンクを作った場合は、リンクの URL に色の情報が入ります。</p>
+    </div>

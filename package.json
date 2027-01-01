@@ -1,13 +1,14 @@
 {
   "name": "relative-luminous-color-wheel",
-  "version": "2.12.22",
+  "version": "2.12.23",
   "description": "Free accessible color picker and WCAG 2.2 contrast checker — every color on the wheel shares the same WCAG 2.2 relative luminance, and a target lock (WCAG 2.2 ratios, or an experimental APCA Lc target) keeps color pairs pinned to a threshold while you explore hue and saturation",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "indexnow": "node site/indexnow.mjs"
   },
   "devDependencies": {
     "vite": "^7.3.8"

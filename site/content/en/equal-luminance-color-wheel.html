@@ -1,0 +1,136 @@
+<!--
+{
+  "title": "Equal-Luminance Color Wheel and Relative Luminance Calculator",
+  "description": "A color wheel where every hue and saturation has the same WCAG relative luminance, so all share one contrast ratio. With the luminance and contrast formulas.",
+  "nav": "Equal-luminance color wheel",
+  "blurb": "Why colors of the same relative luminance share one contrast ratio, with the formulas.",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/equal-luminance.webp"
+}
+-->
+    <h1>Equal-luminance color wheel</h1>
+    <p class="lead">
+      An ordinary color wheel keeps HSL lightness or HSV value constant, and its colors differ
+      widely in luminance. On this wheel every hue and saturation has the same WCAG relative
+      luminance, so every color on it has the same contrast ratio against any background.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the wheel</a>
+      <a href="{{app}}?h=120&amp;s=100&amp;l=300&amp;c=000000&amp;m=color">Example: luminance 0.30, 7:1 on black</a>
+    </div>
+
+    <figure>
+      <img src="/guide/equal-luminance.webp" width="1350" height="940" alt="The color wheel at a target relative luminance of 0.30. Reds, greens and blues on the wheel all look equally bright, and the preview on black reads 7:1 for the selected color.">
+      <figcaption>The wheel at a relative luminance of 0.30. Any point on it is 7:1 on black.</figcaption>
+    </figure>
+
+    <h2>What relative luminance is</h2>
+    <p>
+      Relative luminance is how much light a color emits, weighted by how sensitive the eye is to
+      red, green and blue, on a scale from 0 (black) to 1 (white). WCAG defines it for sRGB colors
+      like this:
+    </p>
+<pre><code>// r, g, b are 0–255
+function linear(channel) {
+  const c = channel / 255
+  return c &lt;= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
+const L = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)</code></pre>
+    <p>
+      Green counts for about 72% of the result, red for 21% and blue for 7%. That is why pure
+      yellow (<code>#FFFF00</code>, luminance 0.93) is almost as light as white, and pure blue
+      (<code>#0000FF</code>, 0.07) is almost as dark as black, although both have an HSL lightness
+      of 50%.
+    </p>
+    <p class="note">
+      The WCAG text gives the threshold in the first step as 0.03928. The sRGB standard uses
+      0.04045. No 8-bit color falls between the two, so both give identical results for screen
+      colors.
+    </p>
+
+    <h2>The contrast ratio uses luminance only</h2>
+<pre><code>contrast = (L_lighter + 0.05) / (L_darker + 0.05)   // from 1:1 to 21:1</code></pre>
+    <p>
+      Hue and saturation are not in this formula. Two colors with the same luminance have exactly
+      the same contrast ratio against a third color, whatever their hues. This is the property the
+      wheel is built on: fix the luminance, and hue and saturation become free choices that cannot
+      change the result of a contrast check.
+    </p>
+
+    <h2>How the wheel is drawn</h2>
+    <p>
+      The angle on the wheel is hue and the distance from the center is saturation, as on an HSL
+      wheel. The difference is the third value. For each pixel the tool searches for the HSL
+      lightness at which that hue and saturation reach the target luminance, and paints that color.
+      The search runs in a WebGL shader, so the wheel redraws as you move the
+      <em>Target Relative Luminance</em> slider.
+    </p>
+    <p>
+      Every luminance can be reached by every hue, because any hue becomes black at lightness 0 and
+      white at lightness 1. What changes is how colorful the result can be. Near luminance 0.93 the
+      wheel still has a vivid yellow but only pale blues. Near 0.07 it has a vivid blue and only
+      dark, muted yellows.
+    </p>
+
+    <h2>Use it as a relative luminance calculator</h2>
+    <p>
+      Type or paste a hex value into the hex field under the wheel. The <em>Luminance</em> readout
+      shows its relative luminance to four decimal places, and the previews show its contrast ratio
+      on white, on black and on your own color.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Luminance</th><th scope="col" class="num">On white</th><th scope="col" class="num">On black</th><th scope="col">Note</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">0.100</th><td class="num">7.00:1</td><td class="num">3.00:1</td><td>Lightest text that passes AAA on white</td></tr>
+          <tr><th scope="row">0.179</th><td class="num">4.58:1</td><td class="num">4.58:1</td><td>Same contrast on white and on black</td></tr>
+          <tr><th scope="row">0.183</th><td class="num">4.50:1</td><td class="num">4.67:1</td><td>Lightest text that passes AA on white</td></tr>
+          <tr><th scope="row">0.300</th><td class="num">3.00:1</td><td class="num">7.00:1</td><td>Darkest text that passes AAA on black</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What equal luminance is good for</h2>
+    <ul>
+      <li><strong>Sets of colors that must all pass on one background</strong>: link and status colors, tag and badge colors, syntax highlighting, chart labels. Pick them all from one wheel and they pass together.</li>
+      <li><strong>Changing a brand hue without re-testing.</strong> Rotate the hue and the ratio stays where it was.</li>
+      <li><strong>Colors of equal visual weight.</strong> No color in the set looks heavier than the others because it happens to be darker.</li>
+    </ul>
+    <p>
+      One caution: colors of equal luminance have a contrast ratio of 1:1 against <em>each other</em>.
+      Use them side by side on a common background, and do not place one on top of another as text
+      and background.
+    </p>
+
+    <h2>How it relates to CIELAB and OKLCH lightness</h2>
+    <p>
+      CIELAB lightness (L*) is a function of luminance alone, so colors with the same L* have the
+      same relative luminance, and a constant-L* palette keeps WCAG contrast constant too. (In
+      CSS, <code>lab()</code> and <code>lch()</code> are adapted to a different white point, which
+      makes this approximate instead of exact.) OKLCH lightness is different: it is computed from all three cone responses, so two colors with
+      the same OKLCH L can differ in relative luminance, most noticeably saturated blues and
+      purples. A scale with even OKLCH lightness looks even, and its WCAG ratios still have to be
+      checked color by color. The wheel works on relative luminance directly, so its colors match
+      the WCAG formula exactly.
+    </p>
+
+    <h2>In APCA mode</h2>
+    <p>
+      APCA uses its own luminance, with slightly different coefficients and a plain 2.4 exponent.
+      When the contrast mode is set to APCA, the wheel holds that value constant instead, so
+      exploring hue keeps the Lc value stable in the same way. See the
+      <a href="{{guide:apca-color-picker}}">APCA guide</a>.
+    </p>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <h3>Is this the same as an “equiluminant” or “isoluminant” palette?</h3>
+      <p>Yes, with luminance defined as WCAG relative luminance. Each setting of the luminance slider gives one equiluminant slice through the sRGB colors.</p>
+      <h3>Why do the colors on the wheel not look exactly equally bright to me?</h3>
+      <p>Saturated colors look brighter than grays of the same luminance (the Helmholtz–Kohlrausch effect), and displays differ. The wheel equalizes the quantity that WCAG measures, which is what a contrast checker will report.</p>
+      <h3>How do I keep the contrast at a fixed ratio?</h3>
+      <p>Turn on the <a href="{{guide:contrast-lock}}">contrast lock</a>. It sets the luminance for you from the ratio you choose.</p>
+    </div>

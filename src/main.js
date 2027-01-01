@@ -6257,7 +6257,11 @@ function _runFitSession() {
 function fitDesktopScale() {
   if (_fitQueued) return; // coalesce bursts into one session per frame
   _fitQueued = true;
-  requestAnimationFrame(_runFitSession);
+  requestAnimationFrame(() => {
+    // 'fit-ready' lets the desktop layout paint (style.css hides #app-wrapper until then), so the
+    // first frame the user sees is already at its final scale — no jump, no layout shift.
+    try { _runFitSession(); } finally { document.documentElement.classList.add('fit-ready'); }
+  });
 }
 window.addEventListener('resize', fitDesktopScale);
 if (window.ResizeObserver) {

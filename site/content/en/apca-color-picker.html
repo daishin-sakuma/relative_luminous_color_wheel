@@ -1,0 +1,117 @@
+<!--
+{
+  "title": "APCA Color Picker and Contrast Checker: Lock an Lc Target",
+  "description": "Pick colors against an APCA Lc target (45, 60, 75, 90) or the Lc a font size and weight needs. Lc is shown beside every WCAG 2.2 ratio. Free, in your browser.",
+  "nav": "APCA color picker and contrast checker",
+  "blurb": "Pick colors against an Lc target, or the Lc a font size and weight needs.",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/apca.webp"
+}
+-->
+    <h1>APCA color picker and contrast checker</h1>
+    <p class="lead">
+      An APCA calculator gives you the Lc of two colors you already have. This picker lets you
+      choose the Lc first: lock Lc 45, 60, 75 or 90, or the value a given font size and weight needs, and pick
+      any hue that keeps it.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the tool</a>
+      <a href="{{guide:contrast-lock}}">How the contrast lock works</a>
+    </div>
+    <p class="note">
+      APCA (Accessible Perceptual Contrast Algorithm) was developed as a candidate contrast method
+      for WCAG 3. It is not part of WCAG 2.2 or of any finished W3C standard. Where you need to
+      conform to a standard or a law, meet the WCAG 2.2 ratios; the tool shows both values for
+      every pair.
+    </p>
+
+    <figure>
+      <img src="/guide/apca.webp" width="1350" height="940" alt="The tool in APCA mode with the lock at Lc 75. Each preview shows the Lc value, the APCA usage level and whether the selected font size and weight is large enough.">
+      <figcaption>APCA mode with the lock at Lc 75: each preview shows the Lc value, the usage level and a verdict for the chosen font.</figcaption>
+    </figure>
+
+    <h2>Reading an Lc value</h2>
+    <ul>
+      <li><strong>Lc runs from 0 to a little over 100.</strong> Black text on white is Lc 106.</li>
+      <li><strong>The sign shows polarity.</strong> Positive means dark text on a light background, negative means light text on a dark background. Only the size of the number matters for readability.</li>
+      <li><strong>Swapping the two colors changes the value.</strong> WCAG 2 gives the same ratio either way round; APCA does not.</li>
+    </ul>
+    <div class="table-wrap">
+      <table>
+        <caption>The same pairs under both methods</caption>
+        <thead>
+          <tr><th scope="col">Text on background</th><th scope="col" class="num">WCAG 2.2</th><th scope="col" class="num">APCA</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sample" style="background:#FFFFFF;color:#767676">#767676 on white</span></th><td class="num">4.54:1</td><td class="num">Lc 71.6</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#767676;color:#FFFFFF">White on #767676</span></th><td class="num">4.54:1</td><td class="num">Lc −77.0</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#FF6600;color:#FFFFFF">White on #FF6600</span></th><td class="num">2.94:1</td><td class="num">Lc −60.1</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#FF6600;color:#000000">Black on #FF6600</span></th><td class="num">7.15:1</td><td class="num">Lc 49.3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The orange button is the usual example of the two methods disagreeing. WCAG 2 rates black text
+      far above white text on this orange, while APCA rates white higher. Seeing both numbers tells
+      you when a pair is safe under either method and when it depends on which one you follow.
+    </p>
+
+    <h2>What the Lc levels mean</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Lc</th><th scope="col">Intended use</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">90</th><td>Preferred for body text (14px and larger)</td></tr>
+          <tr><th scope="row">75</th><td>Minimum for body text (18px and larger)</td></tr>
+          <tr><th scope="row">60</th><td>Content text other than body copy (24px, or 16px bold)</td></tr>
+          <tr><th scope="row">45</th><td>Headlines and other large text (36px and larger)</td></tr>
+          <tr><th scope="row">30</th><td>Lowest value for any text, such as placeholders and disabled labels</td></tr>
+          <tr><th scope="row">15</th><td>Lowest value for anything that has to be seen at all, such as dividers</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      These are the general levels. The exact requirement depends on font size and weight, which is
+      what the lookup described below is for.
+    </p>
+
+    <h2>Pick a color for an Lc target</h2>
+    <ol>
+      <li>Under <em>vs Custom</em>, switch the contrast target from <em>WCAG 2</em> to <em>APCA</em>.</li>
+      <li>Choose <em>45</em>, <em>60</em>, <em>75</em> or <em>90</em>. The lock is now on.</li>
+      <li>Enter your background color in the custom color panel. The text color moves to the lightness that gives that Lc on it.</li>
+      <li>Explore hue and saturation on the wheel. The Lc stays where it is.</li>
+    </ol>
+    <h3>Start from the font instead</h3>
+    <p>
+      Choose <em>Type</em>, then a font size and weight. The tool looks up the Lc that font needs
+      in the APCA font table and locks to it. This is the reverse of the usual lookup, where you
+      measure a pair and then find out which sizes it allows.
+    </p>
+
+    <h2>What each preview shows in APCA mode</h2>
+    <ul>
+      <li>The Lc value of the pair.</li>
+      <li>The usage level, in the wording of the APCA reference tool, from “small body text only” down to “invisible”.</li>
+      <li>A verdict for the font size and weight you selected, with the minimum size required when it fails.</li>
+    </ul>
+    <p>
+      In APCA mode the wheel is drawn at constant APCA luminance instead of WCAG relative luminance,
+      so changing hue does not move the Lc value. The verdicts are calculated from the exact
+      luminances and not from the rounded hex values, which would otherwise make them flicker by a
+      fraction of an Lc as you move across the wheel.
+    </p>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <h3>Which version of APCA is used?</h3>
+      <p>APCA-W3 0.0.98G-4g, with its constants unchanged, and the matching font lookup table.</p>
+      <h3>Does it handle semi-transparent colors?</h3>
+      <p>Yes. Colors are blended over their background before Lc is calculated, and the lock holds the target on that blended result. See <a href="{{guide:contrast-checker-with-opacity}}">contrast with opacity</a>.</p>
+      <h3>Can I use APCA to claim WCAG conformance?</h3>
+      <p>No. WCAG 2.2 conformance is judged by the WCAG 2 contrast ratio. A common approach is to satisfy the WCAG 2.2 ratio and use APCA as a second check on readability, especially for light text on dark backgrounds.</p>
+    </div>
+    <p class="note">“APCA” is a trademark of Myndex Research. This tool is not affiliated with or endorsed by Myndex Research.</p>

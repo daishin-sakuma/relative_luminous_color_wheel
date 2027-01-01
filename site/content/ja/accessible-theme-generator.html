@@ -1,0 +1,127 @@
+<!--
+{
+  "title": "アクセシブルな配色・テーマ生成（Tailwind v4・shadcn/ui・デザイントークン）",
+  "description": "2 色から 50〜950 のトーンスケールとライト／ダークのテーマを生成。文字・アクセント・枠線のコントラストを WCAG の目標値に合わせて決め、CSS・Tailwind v4・shadcn/ui・DTCG トークンとして書き出せます。",
+  "nav": "アクセシブルな配色・テーマの生成",
+  "blurb": "トーンスケールとライト／ダークテーマを作り、Tailwind v4・shadcn/ui・デザイントークンに書き出します。",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/theme.webp"
+}
+-->
+    <h1>アクセシブルな配色・テーマの生成（Tailwind・shadcn/ui・デザイントークン対応）</h1>
+    <p class="lead">
+      文字色と背景色の 2 色から始めます。ジェネレーターはそこから 50〜950 のトーンスケールと、ライト／ダークの 2 つのテーマを作ります。各ロールの色は、WCAG のコントラスト目標を満たす輝度に置かれます。結果は CSS 変数・Tailwind v4 のテーマ・shadcn/ui のテーマ・W3C デザイントークンとして書き出せます。
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">ツールを開く</a>
+      <a href="{{guide:contrast-lock}}">出発点の 2 色をコントラスト比の固定で選ぶ</a>
+    </div>
+
+    <figure>
+      <img src="/guide/theme.webp" width="1350" height="940" alt="Layout Preview の Scales タブ。50 から 950 までのトーンスケールと、ナビゲーションバー・ボタン・カード・ステータスメッセージを含むページ見本として表示されたライトテーマ。">
+      <figcaption><span lang="en">Layout Preview → Scales</span>。トーンスケールに続いて、各テーマのページ見本とコンポーネント一覧、その下に測定したコントラスト比が表示されます。</figcaption>
+    </figure>
+
+    <h2>生成されるもの</h2>
+    <ul>
+      <li><strong>50〜950 のトーンスケール。</strong>OKLab の明度で等間隔に刻み、彩度は sRGB の色域に収まるよう調整するので、段階が均等に見えます。</li>
+      <li><strong>ライトテーマとダークテーマ。</strong>このスケールの色と、いくつかの基本色だけで構成されます。</li>
+      <li><strong>セマンティックなロール。</strong>Material Design 3 に近い名前が付きます。
+        <ul>
+          <li>面：<code>bg</code>、<code>surface</code>、<code>surface-raised</code>、<code>border</code>、<code>border-strong</code>、<code>scrim</code></li>
+          <li>文字：<code>text</code>、<code>text-strong</code>、<code>muted</code></li>
+          <li>アクセント：<code>accent</code> とそのラベル色、<code>hover</code>・<code>active</code> の状態色、淡い <code>container</code> の組</li>
+          <li>ステータス：<code>success</code>・<code>warning</code>・<code>danger</code>・<code>info</code>。それぞれにラベル色、hover・active の状態色、container の組があります</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>保証されること</h2>
+    <p>
+      各ロールの色は、スケールから段を選んであとで測るのではなく、必要な輝度を先に求めて決めます。ライト・ダークのどちらのテーマでも、次のことが成り立ちます。
+    </p>
+    <ul>
+      <li>本文、補足の文字（muted）、リンク、ボタンのラベルは、それぞれの面の上で 4.5:1（AA）以上です。本文は、ページとカードの面の上で 7:1（AAA）以上になります。</li>
+      <li>アクセントのラベルは、通常時だけでなく hover・active の色の上でも 4.5:1 以上を保ちます。</li>
+      <li>container の組（淡い塗りと、その上の文字）は 4.5:1 以上です。</li>
+      <li><code>border-strong</code> は、ページ・カード・一段高い面のどれに対しても 3:1 以上です。入力欄の枠線のように、意味を持つ境界に使います（WCAG 1.4.11）。通常の <code>border</code> は控えめな区切り線で、この用途には向きません。</li>
+    </ul>
+    <p>測定したコントラスト比は各プレビューの下に一覧表示されるので、その場で確かめられます。</p>
+
+    <h2>テーマを生成する手順</h2>
+    <ol>
+      <li>メインの画面で、文字色と背景色を選びます。</li>
+      <li>ヘッダーから <em lang="en">Layout Preview</em> を開き、<em lang="en">Scales</em> に切り替えます。</li>
+      <li>スケールの元にする色を選びます。<em lang="en">Text / BG</em> は 2 色の間をつなぎ、<em lang="en">Text</em>・<em lang="en">BG</em> は片方の色だけを使います。</li>
+      <li>ライトとダークのプレビューを確認します。ページ見本に続いて、ボタン・入力欄・バッジ・表・ダイアログが、通常・hover・active・無効の各状態で並びます。</li>
+      <li>形式を選び、<em lang="en">Copy</em> または <em lang="en">Download</em> で書き出します。<em lang="en">+ Palette</em> を押すと、テーマのロール一式がパレットに保存され、続けて編集できます。</li>
+    </ol>
+
+    <h2>書き出し形式</h2>
+    <p>どの形式も、OKLCH か 16 進を選べます。</p>
+
+    <h3>Tailwind CSS v4</h3>
+    <p>
+      <code>@theme</code> ブロックです。スケールは <code>bg-brand-500</code> のようなユーティリティになります。セマンティック層はスケールを変数で参照するので、テーマの変更は参照先の差し替えで済みます。
+    </p>
+<pre><code>@theme {
+  --color-brand-500: oklch(55.04% 0.0991 308.29);  /* #82619e */
+  /* … */
+}
+:root, [data-theme="light"] {
+  --color-bg: var(--color-white);
+  --color-text: var(--color-brand-700);
+  --color-accent: var(--color-brand-500);
+  --color-accent-foreground: var(--color-white);
+  --color-accent-hover: var(--color-brand-600);
+}
+[data-theme="dark"] { /* … */ }</code></pre>
+
+    <h3>shadcn/ui</h3>
+    <p>
+      shadcn/ui の変数名をそのまま使った <code>:root</code> と <code>.dark</code> のブロックです。<code>globals.css</code> の該当部分に貼り付けて使えます。background、foreground、card、popover、primary、secondary、muted、accent、destructive、border、input、ring、5 色の chart、sidebar 一式を含みます。
+    </p>
+<pre><code>:root {
+  --background: oklch(100.00% 0.0000 0.00);
+  --foreground: oklch(38.15% 0.1372 287.68);
+  --primary: oklch(55.04% 0.0991 308.29);
+  --primary-foreground: oklch(100.00% 0.0000 0.00);
+  /* … */
+}
+.dark { /* … */ }</code></pre>
+
+    <h3>CSS カスタムプロパティ</h3>
+    <p>同じ 2 層構成を、素の CSS 変数として書き出します。どの技術スタックでも使えます。</p>
+
+    <h3>W3C デザイントークン（DTCG）</h3>
+    <p>
+      Design Tokens Format Module 2025.10 に沿った JSON です。色はオブジェクト形式で、<code>colorSpace</code>、<code>components</code>、フォールバック用の <code>hex</code> を持ちます。Style Dictionary、Tokens Studio、Terrazzo で読み込めます。テーマのトークンは <code>{color.scale.500}</code> のようなエイリアスで、各プリミティブの相対輝度は <code>$extensions</code> に入ります。
+    </p>
+<pre><code>"500": {
+  "$value": {
+    "colorSpace": "oklch",
+    "components": [0.5504, 0.0991, 308.29],
+    "hex": "#82619e"
+  }
+}</code></pre>
+
+    <h2>同じスケールから作るダークモード</h2>
+    <p>
+      ダークテーマは、ライトテーマを反転しただけのものではありません。同じスケールを使い、暗い面に対して各ロールの色を求め直します。そのため、プリミティブはそのままで、セマンティック層を差し替えるだけでテーマを切り替えられます。
+    </p>
+
+    <h2>色覚シミュレーションで確認する</h2>
+    <p>
+      <em lang="en">Preferences → Vision</em> で、1 型（Prot）・2 型（Deut）・3 型（Trit）2 色覚を選びます。テーマのプレビューを含む画面全体がシミュレーション表示になるので、success・warning・danger が色相以外でも区別できるかどうかを確かめやすくなります。
+    </p>
+
+    <div class="faq">
+      <h2>よくある質問</h2>
+      <h3>色味のない、ニュートラルなグレーのスケールにできますか。</h3>
+      <p>できます。スケールの色相と彩度は、出発点の色から決まります。灰色・黒・白から始めれば、ニュートラルなスケールになります。<em lang="en">Ignore Hue &amp; Saturation</em> は初期状態でオンになっていて、純粋な黒や白から始めたスケールをニュートラルに保ちます。オフにすると、その色のピッカーの色相・彩度の設定でスケールに色味が付きます。</p>
+      <h3>生成したテーマは APCA でも合格しますか。</h3>
+      <p>テーマは WCAG 2.2 のコントラスト比に合わせて作られます。APCA モードでは、各プレビューの下の表が Lc 値の表示に変わるので、AA には合格していても APCA では値が低い組み合わせを見つけられます。ダークテーマの muted の文字がその代表です。</p>
+      <h3>自分で作ったパレットだけを書き出せますか。</h3>
+      <p>できます。パレットのサイドバーに専用の書き出しがあり、保存した色をロール名つきで、CSS 変数・Tailwind のテーマ・デザイントークンとして書き出せます。</p>
+    </div>

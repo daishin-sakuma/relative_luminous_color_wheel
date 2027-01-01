@@ -1,0 +1,136 @@
+<!--
+{
+  "title": "コントラスト比を固定できるカラーピッカー（WCAG 3:1・4.5:1・7:1）",
+  "description": "3:1・4.5:1・7:1 を固定して好きな色相を選べるカラーピッカー。選んだ色の組み合わせは WCAG のコントラスト比を下回りません。背景色に対して合格する色をまとめて探せます。",
+  "nav": "コントラスト比を固定できるカラーピッカー",
+  "blurb": "背景色に対して 3:1・4.5:1・7:1 を満たす色をまとめて探します。",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/contrast-lock.webp"
+}
+-->
+    <h1>コントラスト比を固定できるカラーピッカー</h1>
+    <p class="lead">
+      コントラストチェッカーは、選び終えた 2 色が基準を満たすかどうかを教えてくれます。このカラーピッカーは順番が逆です。先に 3:1・4.5:1・7:1 のどれかを固定すると、そのあと選べる色はすべて合格します。
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">ツールを開く</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=183&amp;c=ffffff&amp;m=color">例：白背景に使える文字色</a>
+    </div>
+
+    <figure>
+      <img src="/guide/contrast-lock.webp" width="1350" height="940" alt="WCAG 2 の固定を 4.5:1 に設定した画面。ホイールにはすべての色相が同じ輝度で並び、任意の背景色に重ねたプレビューは 4.5:1 で AA に合格している。">
+      <figcaption>4.5:1 に固定すると、ホイール上のどの色相・彩度も、選んだ背景の上で通常の文字の AA を満たします。</figcaption>
+    </figure>
+
+    <h2>固定のしくみ</h2>
+    <p>
+      WCAG のコントラスト比は、2 色の<em>相対輝度</em>だけから計算されます。色相と彩度は式に入りません。そこでこのツールは、輝度と色相を切り離して扱います。
+    </p>
+    <ol>
+      <li><strong>ホイールは 1 つの輝度で描かれます。</strong>ホイール上のどの色相・彩度を選んでも輝度は同じで、背景に対するコントラスト比も同じです（<a href="{{guide:equal-luminance-color-wheel}}">等輝度カラーホイールのしくみ</a>）。</li>
+      <li><strong>固定すると、2 色の輝度が連動します。</strong><em lang="en">vs Custom</em> で目標の比を選びます。片方の色の輝度を変えると、もう片方が、目標を満たすいちばん近い輝度へ自動で動きます。</li>
+      <li><strong>端数は合格する側に丸めます。</strong>画面の色は 1 チャンネル 256 段階です。実際に表示できる色のうち、目標以上になる最初の色に合わせるので、4.5:1 が 4.49:1 になることはありません。</li>
+    </ol>
+    <p>
+      目標を満たす色が暗い側と明るい側の両方にあるときは、<em lang="en">Darker / Mid / Lighter</em> の切り替えで、自動調整される側の色をどちらにするかを選べます。
+    </p>
+
+    <h2>背景色に対して合格する色を探す</h2>
+    <ol>
+      <li><em lang="en">vs Custom</em> で <em lang="en">WCAG 2</em> を選び、<em>3:1</em>・<em>4.5:1</em>・<em>7:1</em> のいずれかを選びます。これで固定がオンになります。</li>
+      <li>比較色のパネルに、背景色を入力します（16 進・RGB・HSL）。文字色が、その背景の上で比を満たす輝度に移動します。</li>
+      <li>ホイール上をドラッグするか、<em lang="en">Hue</em>（色相）と <em lang="en">Saturation</em>（彩度）のスライダーを動かします。どの位置でも合格します。</li>
+      <li>16 進・HSL・RGB の値をコピーするか、色をパレットに保存します。</li>
+    </ol>
+    <p>
+      逆向きにも使えます。文字色を変えると、背景の輝度のほうが自動で決まります。どちら向きでも規則は同じで、自分で編集した色はそのまま保たれ、もう片方が追従します。固定をオンにした瞬間に調整されるのは比較色の側です。背景色を固定のあとで入力するのはそのためです。
+    </p>
+
+    <h2>どの比を固定するか</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">比</th><th scope="col">使いどころ</th><th scope="col">WCAG 2.2</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td>大きな文字（AA）。アイコン、入力欄の枠線、フォーカス表示などの UI コンポーネントとグラフィック</td><td>1.4.3、1.4.11</td></tr>
+          <tr><th scope="row">4.5:1</th><td>通常の大きさの文字（AA）、大きな文字（AAA）</td><td>1.4.3、1.4.6</td></tr>
+          <tr><th scope="row">7:1</th><td>通常の大きさの文字（AAA）</td><td>1.4.6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">「大きな文字」は 18 ポイント（24 CSS ピクセル）以上、太字なら 14 ポイント（約 18.7 CSS ピクセル）以上の文字です。</p>
+
+    <h2>必要な輝度の早見表</h2>
+    <p>
+      コントラスト比は <code>(明るい色の輝度 + 0.05) / (暗い色の輝度 + 0.05)</code> で、輝度は 0（黒）から 1（白）の値です。この式を文字色について解くと、背景ごとの上限・下限が求まります。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">目標</th><th scope="col" class="num">白背景：文字の輝度の上限</th><th scope="col" class="num">黒背景：文字の輝度の下限</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td class="num">0.300</td><td class="num">0.100</td></tr>
+          <tr><th scope="row">4.5:1</th><td class="num">0.183</td><td class="num">0.175</td></tr>
+          <tr><th scope="row">7:1</th><td class="num">0.100</td><td class="num">0.300</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>次の色はどれも輝度がおよそ 0.18 で、白背景の上で 4.5:1 か、それを少し上回ります。</p>
+    <p>
+      <span class="sample" style="background:#fff;color:#EE0000">#EE0000</span>
+      <span class="sample" style="background:#fff;color:#BA5D00">#BA5D00</span>
+      <span class="sample" style="background:#fff;color:#7A7A00">#7A7A00</span>
+      <span class="sample" style="background:#fff;color:#008A00">#008A00</span>
+      <span class="sample" style="background:#fff;color:#008484">#008484</span>
+      <span class="sample" style="background:#fff;color:#0074E8">#0074E8</span>
+      <span class="sample" style="background:#fff;color:#6161FF">#6161FF</span>
+      <span class="sample" style="background:#fff;color:#9F40FF">#9F40FF</span>
+      <span class="sample" style="background:#fff;color:#D100D1">#D100D1</span>
+      <span class="sample" style="background:#fff;color:#E70074">#E70074</span>
+    </p>
+
+    <h2>HSL の明度を調整してもうまくいかない理由</h2>
+    <p>
+      HSL の明度（Lightness）は輝度ではありません。同じ明度 50% でも、彩度の高い色のコントラスト比は、ほぼ白と同じ値からほぼ黒と同じ値まで開きます。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">HSL 明度 50% の色</th><th scope="col" class="num">輝度</th><th scope="col" class="num">白背景</th><th scope="col" class="num">黒背景</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sw" style="background:#FFFF00"></span>黄 #FFFF00</th><td class="num">0.928</td><td class="num">1.07:1</td><td class="num">19.56:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00FF00"></span>緑 #00FF00</th><td class="num">0.715</td><td class="num">1.37:1</td><td class="num">15.30:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FF0000"></span>赤 #FF0000</th><td class="num">0.213</td><td class="num">4.00:1</td><td class="num">5.25:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#0000FF"></span>青 #0000FF</th><td class="num">0.072</td><td class="num">8.59:1</td><td class="num">2.44:1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      そのため、HSL のピッカーで色相を変えるとコントラスト比も変わり、動かすたびに測り直すことになります。輝度が一定のホイールなら、測り直す必要がありません。
+    </p>
+
+    <h2>目標に届かない場合</h2>
+    <p>
+      背景によっては、どんな色を使っても届かない比があります。暗い背景では白い文字、明るい背景では黒い文字がもっともコントラストが高くなりますが、中間の明るさではどちらも足りなくなります。
+    </p>
+    <ul>
+      <li>輝度が 0.100 から 0.300 の背景では、7:1 に届く色がありません。</li>
+      <li>輝度が 0.175 から 0.183 の背景では、4.5:1 に届く色がありません。輝度 0.179 の背景では、黒い文字も白い文字も 4.58:1 です。</li>
+    </ul>
+    <p>
+      このときツールは、届く範囲でもっとも近い組み合わせに合わせ、<span lang="en">“Text can't reach 7:1”</span>（文字色は 7:1 に届きません）のように表示します。
+    </p>
+
+    <div class="faq">
+      <h2>よくある質問</h2>
+      <h3>半透明の色でも固定できますか。</h3>
+      <p>できます。比は合成後の色で測ります。同じ輝度でも色相によって合成結果が少し変わるため、ホイール上でもっとも不利な色相でも目標を満たすように固定します（<a href="{{guide:contrast-checker-with-opacity}}">不透明度とコントラスト</a>）。</p>
+      <h3>APCA の値で固定できますか。</h3>
+      <p>できます。固定する指標を <em lang="en">APCA</em> に切り替えて、Lc 45・60・75・90、またはフォントサイズとウェイトに必要な値を選びます（<a href="{{guide:apca-color-picker}}">APCA のガイド</a>）。</p>
+      <h3>見つけた組み合わせを共有できますか。</h3>
+      <p><em lang="en">Share</em> ボタンで共有リンクを作れます。リンクには 2 色とパレット、必要なら画面のテーマが含まれます。リンクを開いても、受け取った人が保存している内容は上書きされません。</p>
+    </div>

@@ -1,0 +1,153 @@
+<!--
+{
+  "title": "Color Picker with a Contrast Ratio Lock (WCAG 3:1, 4.5:1, 7:1)",
+  "description": "Lock 3:1, 4.5:1 or 7:1 and pick any hue: the pair cannot drop below the WCAG contrast ratio. Find every color that passes on your background. Free, in your browser.",
+  "nav": "Color picker with a contrast ratio lock",
+  "blurb": "Find every color that passes 3:1, 4.5:1 or 7:1 on a given background.",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/contrast-lock.webp"
+}
+-->
+    <h1>Color picker with a contrast ratio lock</h1>
+    <p class="lead">
+      A contrast checker tells you whether two colors pass after you have picked them. This picker
+      works the other way: you lock 3:1, 4.5:1 or 7:1 first, and every color you can then pick
+      passes.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the tool</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=183&amp;c=ffffff&amp;m=color">Example: text colors for a white background</a>
+    </div>
+
+    <figure>
+      <img src="/guide/contrast-lock.webp" width="1350" height="940" alt="The tool with the WCAG 2 lock set to 4.5:1. The wheel shows every hue at one luminance, and the previews on the custom background read 4.5:1 and pass AA.">
+      <figcaption>With the lock at 4.5:1, every hue and saturation on the wheel passes AA for normal text on the chosen background.</figcaption>
+    </figure>
+
+    <h2>How the lock works</h2>
+    <p>
+      A WCAG contrast ratio is calculated from the <em>relative luminance</em> of the two colors and
+      from nothing else. Hue and saturation do not enter the formula. So the tool keeps luminance
+      and hue apart:
+    </p>
+    <ol>
+      <li><strong>The wheel is drawn at one luminance.</strong> Whatever hue and saturation you pick on it, the luminance is the same, and so is the contrast against your background. See <a href="{{guide:equal-luminance-color-wheel}}">how the equal-luminance wheel works</a>.</li>
+      <li><strong>The lock ties the two luminances together.</strong> Choose a target under <em>vs Custom</em>. When you change one color's luminance, the other color is moved to the nearest luminance that still meets the target.</li>
+      <li><strong>The result is rounded to the passing side.</strong> Screen colors come in 256 steps per channel. The lock lands on the first color that can actually be displayed at or beyond the target, so 4.5:1 is never 4.49:1.</li>
+    </ol>
+    <p>
+      When both a darker and a lighter color would meet the target, the <em>Darker / Mid / Lighter</em>
+      switch decides which one the tool chooses for the side it adjusts.
+    </p>
+
+    <h2>Find a color that passes on your background</h2>
+    <ol>
+      <li>Under <em>vs Custom</em>, select <em>WCAG 2</em>, then <em>3:1</em>, <em>4.5:1</em> or <em>7:1</em>. The lock is now on.</li>
+      <li>Enter your background color in the custom color panel (hex, RGB or HSL). The text color moves to the luminance that meets the ratio on it.</li>
+      <li>Drag on the wheel, or use the Hue and Saturation sliders. Every position passes.</li>
+      <li>Copy the hex, HSL or RGB value, or pin the color to the palette.</li>
+    </ol>
+    <p>
+      It works in the other direction too: change the text color, and the lock finds the
+      background luminance. The rule is the same both ways: the color you edit stays as you set it,
+      and the other one follows. At the moment you switch the lock on, it is the custom color that
+      is adjusted, which is why the background goes in after the lock.
+    </p>
+
+    <h2>Which ratio to lock</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Ratio</th><th scope="col">Use it for</th><th scope="col">WCAG 2.2</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td>Large text (AA); icons, input borders, focus indicators and other UI components and graphics</td><td>1.4.3, 1.4.11</td></tr>
+          <tr><th scope="row">4.5:1</th><td>Normal-size text (AA); large text (AAA)</td><td>1.4.3, 1.4.6</td></tr>
+          <tr><th scope="row">7:1</th><td>Normal-size text (AAA)</td><td>1.4.6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Large text is at least 18pt (24 CSS pixels), or at least 14pt (about 18.7 CSS pixels) when bold.</p>
+
+    <h2>The luminance a color needs</h2>
+    <p>
+      The ratio is <code>(L<sub>lighter</sub> + 0.05) / (L<sub>darker</sub> + 0.05)</code>, with
+      luminance running from 0 (black) to 1 (white). Solved for the text color, that gives a limit
+      for each background:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Target</th><th scope="col" class="num">On white, text luminance at most</th><th scope="col" class="num">On black, text luminance at least</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td class="num">0.300</td><td class="num">0.100</td></tr>
+          <tr><th scope="row">4.5:1</th><td class="num">0.183</td><td class="num">0.175</td></tr>
+          <tr><th scope="row">7:1</th><td class="num">0.100</td><td class="num">0.300</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      These colors all have a luminance of about 0.18, so each one is 4.5:1 or slightly more on
+      white:
+    </p>
+    <p>
+      <span class="sample" style="background:#fff;color:#EE0000">#EE0000</span>
+      <span class="sample" style="background:#fff;color:#BA5D00">#BA5D00</span>
+      <span class="sample" style="background:#fff;color:#7A7A00">#7A7A00</span>
+      <span class="sample" style="background:#fff;color:#008A00">#008A00</span>
+      <span class="sample" style="background:#fff;color:#008484">#008484</span>
+      <span class="sample" style="background:#fff;color:#0074E8">#0074E8</span>
+      <span class="sample" style="background:#fff;color:#6161FF">#6161FF</span>
+      <span class="sample" style="background:#fff;color:#9F40FF">#9F40FF</span>
+      <span class="sample" style="background:#fff;color:#D100D1">#D100D1</span>
+      <span class="sample" style="background:#fff;color:#E70074">#E70074</span>
+    </p>
+
+    <h2>Why adjusting HSL lightness does not work</h2>
+    <p>
+      HSL lightness is not luminance. At the same 50% lightness, fully saturated colors range from
+      nearly white to nearly black as far as contrast is concerned:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Color at HSL lightness 50%</th><th scope="col" class="num">Luminance</th><th scope="col" class="num">On white</th><th scope="col" class="num">On black</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sw" style="background:#FFFF00"></span>Yellow #FFFF00</th><td class="num">0.928</td><td class="num">1.07:1</td><td class="num">19.56:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00FF00"></span>Green #00FF00</th><td class="num">0.715</td><td class="num">1.37:1</td><td class="num">15.30:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FF0000"></span>Red #FF0000</th><td class="num">0.213</td><td class="num">4.00:1</td><td class="num">5.25:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#0000FF"></span>Blue #0000FF</th><td class="num">0.072</td><td class="num">8.59:1</td><td class="num">2.44:1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Changing the hue in an HSL picker therefore changes the contrast, and you have to re-test
+      after every move. On a wheel of constant luminance there is nothing to re-test.
+    </p>
+
+    <h2>When a target cannot be reached</h2>
+    <p>
+      Some backgrounds cannot reach a ratio with any color. White text gives the most contrast on a
+      dark background and black text on a light one, and in between neither is enough:
+    </p>
+    <ul>
+      <li>A background with a luminance between 0.100 and 0.300 cannot reach 7:1.</li>
+      <li>A background with a luminance between 0.175 and 0.183 cannot reach 4.5:1. At 0.179, black and white text both give 4.58:1.</li>
+    </ul>
+    <p>
+      In that case the tool moves to the closest pair it can and says so, for example
+      “Text can't reach 7:1”.
+    </p>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <h3>Does the lock work with semi-transparent colors?</h3>
+      <p>Yes. The ratio is measured after blending. Because two hues of the same luminance blend to slightly different results, the lock holds the target for the worst hue on the wheel. See <a href="{{guide:contrast-checker-with-opacity}}">contrast with opacity</a>.</p>
+      <h3>Can I lock an APCA value instead?</h3>
+      <p>Yes. Switch the lock to <em>APCA</em> and choose Lc 45, 60, 75 or 90, or the value a font size and weight needs. See the <a href="{{guide:apca-color-picker}}">APCA guide</a>.</p>
+      <h3>Can I send someone the pair I found?</h3>
+      <p>Use a Share button. The link carries both colors, the palette and optionally the interface theme. Opening a link does not overwrite what the recipient has saved.</p>
+    </div>

@@ -6,7 +6,11 @@
 
 **Live:** https://relative-luminous-color-wheel.vercel.app/
 
-![Relative Luminous Color Wheel — accessible color picker with WCAG 2.2 and APCA contrast lock](public/ogp.png)
+**Guides:** [Contrast ratio lock](https://relative-luminous-color-wheel.vercel.app/guides/contrast-lock/) · [Equal-luminance color wheel](https://relative-luminous-color-wheel.vercel.app/guides/equal-luminance-color-wheel/) · [APCA color picker](https://relative-luminous-color-wheel.vercel.app/guides/apca-color-picker/) · [Contrast with opacity](https://relative-luminous-color-wheel.vercel.app/guides/contrast-checker-with-opacity/) · [Accessible theme generator](https://relative-luminous-color-wheel.vercel.app/guides/accessible-theme-generator/)
+
+**日本語:** [コントラスト比を固定できるカラーピッカー・コントラストチェッカー（使い方ガイド）](https://relative-luminous-color-wheel.vercel.app/ja/)
+
+![Relative Luminous Color Wheel — a color picker with a WCAG 2.2 / APCA contrast lock, next to contrast previews on white, black and a custom background](public/og-image.png)
 
 ## Why this exists
 
@@ -42,6 +46,12 @@ The usual workflow treats accessibility as an afterthought: pick a color, run it
 - APCA-W3 0.0.98G-4g lightness contrast (reference values and lock targets; WCAG 2.2 remains normative)
 - OKLCH conversion (Björn Ottosson's OKLab transform) for exports; sRGB hex fallback retained
 - Font: [NATS](https://www.figma.com/fonts/nats/)
+
+## Guide pages
+
+The guides under [`/guides/`](https://relative-luminous-color-wheel.vercel.app/guides/) (English) and [`/ja/`](https://relative-luminous-color-wheel.vercel.app/ja/) (Japanese) are plain, script-free HTML. Each one is a fragment in `site/content/<lang>/<slug>.html` with a small JSON header; `site/pages-plugin.mjs` wraps it in the shared layout during `vite build` (and serves it in `vite` dev), and writes `sitemap.xml` and `404.html`. A guide's English and Japanese versions share a slug and are linked with `hreflang`. After editing a guide, set `updated` in its header — that date becomes the sitemap's `lastmod`.
+
+`npm run indexnow` (after a deploy is live) tells the IndexNow search engines — Bing, Yandex, Naver and others — which pages changed.
 
 ## Contributing
 

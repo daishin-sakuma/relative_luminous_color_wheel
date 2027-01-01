@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { sitePages } from './site/pages-plugin.mjs'
 
 // The production CSP (vercel.json) allows the page's two inline <script> blocks — the theme
 // pre-paint and the analytics loader — by SHA-256 hash instead of 'unsafe-inline'. A hash only
@@ -36,7 +37,8 @@ function cspInlineScriptCheck() {
 
 export default defineConfig({
   base: '/',
-  plugins: [cspInlineScriptCheck()],
+  // sitePages: the guide pages (/guides/, /ja/), sitemap.xml and 404.html — see site/pages-plugin.mjs
+  plugins: [cspInlineScriptCheck(), sitePages()],
   build: {
     // Same browser floor as before the move to Vite 7 (this was Vite 5's default). Vite 7's own
     // default is newer (Safari 16+), which would stop lowering syntax for the older Safari /

@@ -1,0 +1,73 @@
+<!--
+{
+  "title": "Pick Accessible Colors with Locked Contrast: Guides",
+  "description": "Guides to the Relative Luminous Color Wheel: lock a WCAG or APCA contrast target, check semi-transparent colors and export accessible themes.",
+  "nav": "Guides",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/overview.webp"
+}
+-->
+    <h1>Pick accessible colors with locked contrast</h1>
+    <p class="lead">
+      Relative Luminous Color Wheel is a free color picker and WCAG 2.2 / APCA contrast checker
+      built the other way round: you set the contrast first, and every color the wheel then offers
+      already meets it.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the tool</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=183&amp;c=ffffff&amp;m=color">Open an example: blue text on white at 4.5:1</a>
+    </div>
+
+    <figure>
+      <img src="/guide/overview.webp" width="1350" height="940" alt="The Relative Luminous Color Wheel: a color wheel in which every hue has the same luminance, next to previews of the chosen color on white, on black and on a custom background, each with its WCAG ratio and APCA Lc.">
+      <figcaption>Every point on the wheel has the same relative luminance, so all of them have the same contrast against the background.</figcaption>
+    </figure>
+
+    <h2>What it does</h2>
+    <ul>
+      <li><strong>Holds a contrast target while you choose.</strong> Lock 3:1, 4.5:1 or 7:1 (or an APCA Lc value), then move through hue and saturation. The pair never drops below the target.</li>
+      <li><strong>Checks a color against white, black and any color of yours</strong> at the same time, with WCAG 2.2 AA / AAA results and the APCA Lc value beside each ratio.</li>
+      <li><strong>Measures semi-transparent colors as they are painted</strong>: the color is blended over its background first, then the contrast is calculated.</li>
+      <li><strong>Simulates protanopia, deuteranopia and tritanopia</strong> across the whole interface.</li>
+      <li><strong>Builds a palette, a 50–950 tonal scale and light and dark themes</strong>, and exports them as CSS variables, a Tailwind v4 theme, a shadcn/ui theme or W3C design tokens.</li>
+    </ul>
+    <p>It runs entirely in your browser. There is no account, and nothing you pick is uploaded.</p>
+
+    <h2>Guides</h2>
+    <ul class="cards">
+      <li><a href="{{guide:contrast-lock}}">Color picker with a contrast ratio lock</a><span>Find every color that passes 3:1, 4.5:1 or 7:1 on a given background, instead of testing colors one by one.</span></li>
+      <li><a href="{{guide:equal-luminance-color-wheel}}">Equal-luminance color wheel</a><span>Why colors of the same relative luminance share one contrast ratio, with the formulas and how the wheel is drawn.</span></li>
+      <li><a href="{{guide:apca-color-picker}}">APCA color picker and contrast checker</a><span>Pick colors against an Lc target, or against the Lc a font size and weight needs.</span></li>
+      <li><a href="{{guide:contrast-checker-with-opacity}}">Contrast checker with opacity</a><span>How to measure rgba and other semi-transparent colors, and why hue starts to matter once a color is see-through.</span></li>
+      <li><a href="{{guide:accessible-theme-generator}}">Accessible theme generator</a><span>Turn two colors into a tonal scale and light and dark themes for Tailwind v4, shadcn/ui and design tokens.</span></li>
+    </ul>
+
+    <h2>The contrast ratios WCAG 2.2 asks for</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Ratio</th><th scope="col">Where it applies</th><th scope="col">Success criterion</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">3:1</th><td>Large text at level AA; user interface components and graphical objects</td><td>1.4.3 and 1.4.11</td></tr>
+          <tr><th scope="row">4.5:1</th><td>Normal-size text at level AA; large text at level AAA</td><td>1.4.3 and 1.4.6</td></tr>
+          <tr><th scope="row">7:1</th><td>Normal-size text at level AAA</td><td>1.4.6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Large text means at least 18pt (24 CSS pixels), or at least 14pt (about 18.7 CSS pixels) when bold.</p>
+
+    <div class="faq">
+      <h2>Common questions</h2>
+      <h3>How do I check color contrast for WCAG 2.2 AA and AAA?</h3>
+      <p>Pick two colors and read the live ratio with its AA and AAA results for normal text, large text and UI components. The tool compares your color with white, black and a custom color at once. Set a target and the <a href="{{guide:contrast-lock}}">contrast lock</a> holds it while you explore.</p>
+      <h3>What is APCA, and how does it differ from WCAG 2.2 contrast?</h3>
+      <p>APCA is a newer contrast method that estimates perceived lightness contrast (Lc) and takes font size and weight into account. It was developed as a candidate for WCAG 3 and is not part of any W3C standard yet. WCAG 2.2 remains the standard to conform to. The tool shows both side by side; see the <a href="{{guide:apca-color-picker}}">APCA guide</a>.</p>
+      <h3>Can I check semi-transparent colors?</h3>
+      <p>Yes. Set an opacity on the text color, the background or any saved color. The contrast is measured on the blended result, which is what the browser paints. See <a href="{{guide:contrast-checker-with-opacity}}">contrast with opacity</a>.</p>
+      <h3>Does passing here mean my design conforms to WCAG?</h3>
+      <p>It means the two colors you tested meet the ratio. Conformance also depends on where the colors are used: text size, component states, text over images, and everything WCAG covers besides contrast. The tool is not a substitute for an accessibility audit.</p>
+      <h3>Is it free? What about my data?</h3>
+      <p>It is free and open source under the MIT License. Colors, palettes and settings are stored in your own browser. A share link carries them in its address and nowhere else.</p>
+    </div>

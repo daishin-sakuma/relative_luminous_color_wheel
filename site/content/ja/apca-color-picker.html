@@ -1,0 +1,104 @@
+<!--
+{
+  "title": "APCA コントラストチェッカー・カラーピッカー（Lc の目標値で色を選ぶ）",
+  "description": "APCA の Lc 値（45・60・75・90）や、フォントサイズとウェイトに必要な Lc を固定して色を選べる無料ツール。WCAG 2.2 のコントラスト比と APCA の Lc を並べて確認できます。",
+  "nav": "APCA コントラストチェッカー・カラーピッカー",
+  "blurb": "Lc の目標値や、フォントに必要な Lc に合わせて色を選びます。",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/apca.webp"
+}
+-->
+    <h1>APCA コントラストチェッカー・カラーピッカー</h1>
+    <p class="lead">
+      APCA の計算ツールは、すでに決まっている 2 色の Lc 値を求めるものです。このカラーピッカーでは、Lc を先に決められます。Lc 45・60・75・90、またはフォントサイズとウェイトに必要な値を固定し、その値を保ったまま好きな色相を選びます。
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">ツールを開く</a>
+      <a href="{{guide:contrast-lock}}">コントラスト比の固定のしくみ</a>
+    </div>
+    <p class="note">
+      APCA（Accessible Perceptual Contrast Algorithm）は、WCAG 3 のコントラスト計算方法の候補として開発されたものです。WCAG 2.2 にも、完成したどの W3C 規格にも含まれていません。規格や法令への適合が必要な場面では、WCAG 2.2 のコントラスト比を満たしてください。このツールは、どの組み合わせについても両方の値を表示します。
+    </p>
+
+    <figure>
+      <img src="/guide/apca.webp" width="1350" height="940" alt="APCA モードで Lc 75 に固定した画面。各プレビューに、Lc 値、APCA の用途レベル、選択したフォントサイズとウェイトで足りるかどうかの判定が表示されている。">
+      <figcaption>APCA モードで Lc 75 に固定した状態。各プレビューに Lc 値、用途レベル、選んだフォントに対する判定が表示されます。</figcaption>
+    </figure>
+
+    <h2>Lc 値の読み方</h2>
+    <ul>
+      <li><strong>Lc は 0 から 100 を少し超える範囲の値です。</strong>白背景に黒い文字で Lc 106 になります。</li>
+      <li><strong>符号は極性を表します。</strong>正の値は明るい背景に暗い文字、負の値は暗い背景に明るい文字です。読みやすさに関係するのは数値の大きさ（絶対値）です。</li>
+      <li><strong>2 色を入れ替えると値が変わります。</strong>WCAG 2 のコントラスト比はどちらを文字にしても同じですが、APCA は違います。</li>
+    </ul>
+    <div class="table-wrap">
+      <table>
+        <caption>同じ組み合わせを 2 つの方法で測った値</caption>
+        <thead>
+          <tr><th scope="col">文字色と背景色</th><th scope="col" class="num">WCAG 2.2</th><th scope="col" class="num">APCA</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sample" style="background:#FFFFFF;color:#767676">白地に #767676</span></th><td class="num">4.54:1</td><td class="num">Lc 71.6</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#767676;color:#FFFFFF">#767676 地に白</span></th><td class="num">4.54:1</td><td class="num">Lc −77.0</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#FF6600;color:#FFFFFF">#FF6600 地に白</span></th><td class="num">2.94:1</td><td class="num">Lc −60.1</td></tr>
+          <tr><th scope="row"><span class="sample" style="background:#FF6600;color:#000000">#FF6600 地に黒</span></th><td class="num">7.15:1</td><td class="num">Lc 49.3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      オレンジのボタンは、2 つの方法の評価が食い違う例としてよく挙げられます。WCAG 2 はこのオレンジの上で黒い文字を白い文字よりはるかに高く評価しますが、APCA は白い文字のほうを高く評価します。両方の値を見ておけば、どちらの方法でも問題のない組み合わせなのか、採用する方法によって判断が分かれる組み合わせなのかが分かります。
+    </p>
+
+    <h2>Lc のレベルと用途</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">Lc</th><th scope="col">想定される用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">90</th><td>本文に推奨（14px 以上）</td></tr>
+          <tr><th scope="row">75</th><td>本文の最低ライン（18px 以上）</td></tr>
+          <tr><th scope="row">60</th><td>本文以外のコンテンツの文字（24px、太字なら 16px）</td></tr>
+          <tr><th scope="row">45</th><td>見出しなどの大きな文字（36px 以上）</td></tr>
+          <tr><th scope="row">30</th><td>文字として使える下限（プレースホルダー、無効状態のラベルなど）</td></tr>
+          <tr><th scope="row">15</th><td>見える必要があるものの下限（区切り線など）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">
+      これは大まかな目安です。実際に必要な値はフォントのサイズとウェイトで決まります。そのための機能が、下で説明するフォントからの逆引きです。
+    </p>
+
+    <h2>Lc の目標値に合わせて色を選ぶ</h2>
+    <ol>
+      <li><em lang="en">vs Custom</em> で、固定する指標を <em lang="en">WCAG 2</em> から <em lang="en">APCA</em> に切り替えます。</li>
+      <li><em>45</em>・<em>60</em>・<em>75</em>・<em>90</em> のいずれかを選びます。これで固定がオンになります。</li>
+      <li>比較色のパネルに背景色を入力します。文字色が、その背景の上でその Lc になる明るさに移動します。</li>
+      <li>ホイールで色相と彩度を選びます。Lc は変わりません。</li>
+    </ol>
+    <h3>フォントから逆引きする</h3>
+    <p>
+      <em lang="en">Type</em> を選び、フォントサイズとウェイトを指定します。ツールが APCA のフォント表からそのフォントに必要な Lc を調べ、その値に固定します。通常は 2 色を測ってから使えるサイズを調べますが、その逆の手順です。
+    </p>
+
+    <h2>APCA モードのプレビューに表示されるもの</h2>
+    <ul>
+      <li>その組み合わせの Lc 値。</li>
+      <li>用途レベル。APCA の公式ツールと同じ表現で、<span lang="en">“small body text only”</span> から <span lang="en">“invisible”</span> までの段階で示します。</li>
+      <li>選んだフォントサイズとウェイトに対する判定。足りない場合は、必要な最小サイズも表示します。</li>
+    </ul>
+    <p>
+      APCA モードでは、ホイールが WCAG の相対輝度ではなく APCA の輝度を一定にして描かれるので、色相を変えても Lc 値は動きません。判定は、丸めたあとのカラーコードからではなく、丸める前の正確な輝度から計算します。カラーコードから計算すると、ホイール上を動かすたびに値が小数点以下で揺れ、判定がちらつくためです。
+    </p>
+
+    <div class="faq">
+      <h2>よくある質問</h2>
+      <h3>APCA のどのバージョンを使っていますか。</h3>
+      <p>APCA-W3 0.0.98G-4g です。定数は変更せず、対応するフォント表を使っています。</p>
+      <h3>半透明の色にも対応していますか。</h3>
+      <p>対応しています。背景と合成してから Lc を計算し、固定もその合成後の値に対して働きます（<a href="{{guide:contrast-checker-with-opacity}}">不透明度とコントラスト</a>）。</p>
+      <h3>APCA の値で WCAG への適合を示せますか。</h3>
+      <p>示せません。WCAG 2.2 への適合は、WCAG 2 のコントラスト比で判定します。実務では、WCAG 2.2 の比を満たしたうえで、読みやすさの確認に APCA を併用する方法がよく取られます。暗い背景に明るい文字を置く場合は特に有用です。</p>
+    </div>
+    <p class="note">「APCA」は Myndex Research の商標です。このツールは Myndex Research と提携しておらず、同社の承認を受けたものでもありません。</p>

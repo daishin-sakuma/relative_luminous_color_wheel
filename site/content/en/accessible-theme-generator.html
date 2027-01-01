@@ -1,0 +1,144 @@
+<!--
+{
+  "title": "Accessible Theme Generator: Tailwind v4, shadcn/ui, Design Tokens",
+  "description": "Turn two colors into a 50–950 scale and light and dark themes with contrasts solved to WCAG targets. Export CSS, Tailwind v4, shadcn/ui or DTCG tokens.",
+  "nav": "Accessible theme generator",
+  "blurb": "A tonal scale and light and dark themes for Tailwind v4, shadcn/ui and design tokens.",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/theme.webp"
+}
+-->
+    <h1>Accessible theme generator for Tailwind, shadcn/ui and design tokens</h1>
+    <p class="lead">
+      Start from a text color and a background color. The generator builds a 50–950 tonal scale
+      and a light and a dark theme from them, places each role at a luminance that meets its WCAG
+      contrast target, and exports the result as CSS variables, a Tailwind v4 theme, a shadcn/ui
+      theme or W3C design tokens.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the tool</a>
+      <a href="{{guide:contrast-lock}}">Choose the two starting colors with the contrast lock</a>
+    </div>
+
+    <figure>
+      <img src="/guide/theme.webp" width="1350" height="940" alt="The Layout Preview panel on its Scales tab: a tonal scale from 50 to 950, and a light theme shown as a page mock with a navigation bar, buttons, cards and status messages.">
+      <figcaption>Layout Preview → Scales: the tonal scale, then each theme as a page mock and a component gallery, with the measured ratios underneath.</figcaption>
+    </figure>
+
+    <h2>What it generates</h2>
+    <ul>
+      <li><strong>A tonal scale from 50 to 950</strong>, stepped evenly in OKLab lightness with chroma kept inside the sRGB gamut, so the steps look regular.</li>
+      <li><strong>A light and a dark theme</strong> that use only colors from that scale and a few named base colors.</li>
+      <li><strong>Semantic roles</strong>, named like Material Design 3 roles:
+        <ul>
+          <li>Surfaces: <code>bg</code>, <code>surface</code>, <code>surface-raised</code>, <code>border</code>, <code>border-strong</code>, <code>scrim</code></li>
+          <li>Text: <code>text</code>, <code>text-strong</code>, <code>muted</code></li>
+          <li>Accent: <code>accent</code> with its label color, <code>hover</code> and <code>active</code> states, and a soft <code>container</code> pair</li>
+          <li>Status: <code>success</code>, <code>warning</code>, <code>danger</code> and <code>info</code>, each with a label color, hover and active states and a container pair</li>
+        </ul>
+      </li>
+    </ul>
+
+    <h2>What is guaranteed</h2>
+    <p>
+      Each role is placed by solving for a luminance, not by picking a step and testing it
+      afterwards. In both themes:
+    </p>
+    <ul>
+      <li>Body text, muted text, links and button labels are at least 4.5:1 (AA) on their surfaces. Body text is placed at 7:1 (AAA) or more on the page and card surfaces.</li>
+      <li>The accent's label stays at 4.5:1 or more on the hover and active colors, not only on the default one.</li>
+      <li>Each container pair (a soft fill and the text on it) is at least 4.5:1.</li>
+      <li><code>border-strong</code> is at least 3:1 against the page, the card and the raised surface, for boundaries that carry meaning, such as input outlines (WCAG 1.4.11). The plain <code>border</code> is a subtler divider and is not meant for that.</li>
+    </ul>
+    <p>The measured ratios are listed under each preview, so you can check them.</p>
+
+    <h2>Generate a theme</h2>
+    <ol>
+      <li>Pick a text color and a background color in the main view.</li>
+      <li>Open <em>Layout Preview</em> from the header and switch to <em>Scales</em>.</li>
+      <li>Choose the source of the scale: <em>Text / BG</em> blends from one color to the other, while <em>Text</em> or <em>BG</em> uses one color alone.</li>
+      <li>Check the light and dark previews: a page mock, then a gallery of buttons, inputs, badges, a table and a dialog in their default, hover, active and disabled states.</li>
+      <li>Choose a format and <em>Copy</em> or <em>Download</em>. <em>+ Palette</em> saves a theme's roles to your palette for further editing.</li>
+    </ol>
+
+    <h2>Export formats</h2>
+    <p>Every format is available in OKLCH or hex.</p>
+
+    <h3>Tailwind CSS v4</h3>
+    <p>
+      An <code>@theme</code> block. The scale becomes utilities such as <code>bg-brand-500</code>,
+      and the semantic layer refers to the scale through variables, so re-theming means changing
+      references:
+    </p>
+<pre><code>@theme {
+  --color-brand-500: oklch(55.04% 0.0991 308.29);  /* #82619e */
+  /* … */
+}
+:root, [data-theme="light"] {
+  --color-bg: var(--color-white);
+  --color-text: var(--color-brand-700);
+  --color-accent: var(--color-brand-500);
+  --color-accent-foreground: var(--color-white);
+  --color-accent-hover: var(--color-brand-600);
+}
+[data-theme="dark"] { /* … */ }</code></pre>
+
+    <h3>shadcn/ui</h3>
+    <p>
+      <code>:root</code> and <code>.dark</code> blocks with shadcn's own variable names, ready to
+      paste over the ones in <code>globals.css</code>: background, foreground, card, popover,
+      primary, secondary, muted, accent, destructive, border, input, ring, the five chart colors
+      and the sidebar set.
+    </p>
+<pre><code>:root {
+  --background: oklch(100.00% 0.0000 0.00);
+  --foreground: oklch(38.15% 0.1372 287.68);
+  --primary: oklch(55.04% 0.0991 308.29);
+  --primary-foreground: oklch(100.00% 0.0000 0.00);
+  /* … */
+}
+.dark { /* … */ }</code></pre>
+
+    <h3>CSS custom properties</h3>
+    <p>The same two layers as plain variables, for any stack.</p>
+
+    <h3>W3C design tokens (DTCG)</h3>
+    <p>
+      JSON in the Design Tokens Format Module 2025.10. Each color is the object form with
+      <code>colorSpace</code>, <code>components</code> and a <code>hex</code> fallback, which
+      Style Dictionary, Tokens Studio and Terrazzo can read. Theme tokens are aliases such as
+      <code>{color.scale.500}</code>, and each primitive carries its relative luminance under
+      <code>$extensions</code>.
+    </p>
+<pre><code>"500": {
+  "$value": {
+    "colorSpace": "oklch",
+    "components": [0.5504, 0.0991, 308.29],
+    "hex": "#82619e"
+  }
+}</code></pre>
+
+    <h2>Dark mode from the same scale</h2>
+    <p>
+      The dark theme is not an inverted copy. Its roles are solved again against the dark surfaces,
+      using the same scale, so a design can switch themes by swapping the semantic layer while the
+      primitives stay the same.
+    </p>
+
+    <h2>Check it for color vision deficiency</h2>
+    <p>
+      Under <em>Preferences → Vision</em>, choose protanopia, deuteranopia or tritanopia. The whole
+      interface, including the theme previews, is shown as simulated, which makes it easy to see
+      whether success, warning and danger still differ by more than hue.
+    </p>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <h3>Can I keep a neutral gray scale instead of a tinted one?</h3>
+      <p>Yes. The scale takes its hue and chroma from the colors you start from, so a gray, black or white starting color gives a neutral scale. <em>Ignore Hue &amp; Saturation</em> is on by default and keeps a pure black or white start neutral; turn it off to tint the scale with that picker's Hue and Saturation settings.</p>
+      <h3>Does the theme also pass APCA?</h3>
+      <p>The themes are solved for WCAG 2.2 ratios. In APCA mode the contrast table under each preview shows Lc values instead, so you can see where a pair that passes AA is still low under APCA; muted text in the dark theme is the usual case.</p>
+      <h3>Can I export just my own palette?</h3>
+      <p>Yes. The palette sidebar has its own export, with your saved colors under their role names, as CSS variables, a Tailwind theme or design tokens.</p>
+    </div>

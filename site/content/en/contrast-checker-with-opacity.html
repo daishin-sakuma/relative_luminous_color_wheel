@@ -1,0 +1,136 @@
+<!--
+{
+  "title": "Contrast Checker with Opacity (Alpha) for WCAG and APCA",
+  "description": "Check the contrast of rgba, 8-digit hex and other semi-transparent colors. The color is alpha-blended over its background first, then WCAG 2.2 and APCA are measured.",
+  "nav": "Contrast checker with opacity",
+  "blurb": "Measure rgba and other semi-transparent colors on the blend the browser actually paints.",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/opacity.webp"
+}
+-->
+    <h1>Contrast checker with opacity (alpha)</h1>
+    <p class="lead">
+      A semi-transparent color has no contrast ratio of its own. What the reader sees is that color
+      blended with whatever is behind it. This checker does the blending first and measures the
+      WCAG 2.2 ratio and the APCA Lc on the result.
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">Open the tool</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=600&amp;a=50&amp;c=0b3d91&amp;m=color">Example: 50% text on a dark blue background</a>
+    </div>
+
+    <figure>
+      <img src="/guide/opacity.webp" width="1350" height="940" alt="The tool with the text color at 50% opacity. The previews show the ratio of the blended color on white, on black and on a dark blue custom background.">
+      <figcaption>Text at 50% opacity: each preview reports the contrast of the blend, not of the color's own hex value.</figcaption>
+    </figure>
+
+    <h2>How the blend is calculated</h2>
+    <p>
+      Browsers composite a flat color over another one channel by channel, in sRGB values:
+    </p>
+<pre><code>// alpha from 0 to 1; each channel 0–255
+blended = Math.round(alpha * text + (1 - alpha) * background)</code></pre>
+    <p>
+      The contrast that matters is between this blended color and the background. Reading the
+      ratio from the first six digits of <code>#00000099</code> gives 21:1 on white; the text that
+      is actually painted is <code>#666666</code>, which is 5.74:1.
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>Black text on a white background</caption>
+        <thead>
+          <tr><th scope="col">Opacity</th><th scope="col">Painted color</th><th scope="col" class="num">WCAG 2.2</th><th scope="col" class="num">APCA</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">100%</th><td><span class="sw" style="background:#000000"></span>#000000</td><td class="num">21.00:1</td><td class="num">Lc 106.0</td></tr>
+          <tr><th scope="row">87%</th><td><span class="sw" style="background:#212121"></span>#212121</td><td class="num">16.10:1</td><td class="num">Lc 103.1</td></tr>
+          <tr><th scope="row">60%</th><td><span class="sw" style="background:#666666"></span>#666666</td><td class="num">5.74:1</td><td class="num">Lc 78.8</td></tr>
+          <tr><th scope="row">54%</th><td><span class="sw" style="background:#757575"></span>#757575</td><td class="num">4.61:1</td><td class="num">Lc 72.0</td></tr>
+          <tr><th scope="row">50%</th><td><span class="sw" style="background:#808080"></span>#808080</td><td class="num">3.95:1</td><td class="num">Lc 66.9</td></tr>
+          <tr><th scope="row">38%</th><td><span class="sw" style="background:#9E9E9E"></span>#9E9E9E</td><td class="num">2.68:1</td><td class="num">Lc 52.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      So black at 54% is the lowest of these that still passes AA for normal text on white, and 50%
+      does not. On a dark surface such as <code>#121212</code>, white text at 87% is 14.19:1, at
+      60% it is 7.16:1 and at 38% it is 3.57:1.
+    </p>
+
+    <h2>Check a semi-transparent color</h2>
+    <ol>
+      <li>Pick the text color and set its <em>Opacity</em> with the slider below the luminance slider, or type an 8-digit hex value such as <code>#0074E880</code>.</li>
+      <li>Set the background under <em>vs Custom</em>. It has its own opacity slider (<em>A</em>).</li>
+      <li>Read the ratio and Lc in each preview. They are measured on the blend.</li>
+    </ol>
+    <h3>When the background is see-through too</h3>
+    <p>
+      A translucent background shows the page behind it, so there are three layers: text, over
+      background, over page. Set the page color under <em>Preferences → Underlay</em>. It is white
+      by default. The background is blended over the underlay, and the text over that.
+    </p>
+
+    <h2>Why hue starts to matter</h2>
+    <p>
+      For opaque colors, contrast depends on luminance only. Blending breaks that rule, because it
+      happens per channel and in gamma-encoded values. Two colors of the same luminance blend to
+      two colors of <em>different</em> luminance. These six colors all have a luminance of 0.60 and
+      all give about 6.25:1 when opaque on <code>#0B3D91</code>:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>Luminance 0.60 at 50% opacity on #0B3D91</caption>
+        <thead>
+          <tr><th scope="col">Text color</th><th scope="col">Painted color</th><th scope="col" class="num">Contrast</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sw" style="background:#D3D300"></span>#D3D300</th><td><span class="sw" style="background:#6F8849"></span>#6F8849</td><td class="num">2.53:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00ED00"></span>#00ED00</th><td><span class="sw" style="background:#069549"></span>#069549</td><td class="num">2.58:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FFBBBB"></span>#FFBBBB</th><td><span class="sw" style="background:#857CA6"></span>#857CA6</td><td class="num">2.60:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FFB2FF"></span>#FFB2FF</th><td><span class="sw" style="background:#8578C8"></span>#8578C8</td><td class="num">2.64:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#C7C7FF"></span>#C7C7FF</th><td><span class="sw" style="background:#6982C8"></span>#6982C8</td><td class="num">2.69:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00E3E3"></span>#00E3E3</th><td><span class="sw" style="background:#0690BA"></span>#0690BA</td><td class="num">2.73:1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The spread is small, and it is enough to turn a pass into a fail near a threshold.
+    </p>
+
+    <h2>Locking contrast at any opacity</h2>
+    <p>
+      The <a href="{{guide:contrast-lock}}">contrast lock</a> holds its target on the blended
+      result. Because hues differ once a color is translucent, the lock sets the pair for the
+      <em>worst</em> hue and saturation on the wheel. Every other choice then clears the target as
+      well, so you can still explore the wheel without the contrast breaking or the other color
+      moving.
+    </p>
+    <p>
+      The color itself is never bent to make this work. A translucent color is exactly the color
+      its sliders describe, on the wheel, in the palette and in every export. Only the measurement
+      takes the blend into account.
+    </p>
+    <p>
+      Lower the opacity far enough and some targets become impossible: text at 40% over its
+      background cannot reach 7:1 with any color. The tool then moves to the closest pair and
+      reports it, for example “Text can't reach 7:1”.
+    </p>
+
+    <h2>Opacity in exports</h2>
+    <p>
+      Opacity is kept in every export: 8-digit <code>#RRGGBBAA</code> hex, <code>rgba()</code>,
+      <code>oklch()</code> with an alpha value, and design tokens with an alpha property. Hex
+      fields accept 3, 4, 6 and 8 digits.
+    </p>
+
+    <div class="faq">
+      <h2>Questions</h2>
+      <h3>Does WCAG say how to treat transparency?</h3>
+      <p>WCAG defines the contrast ratio for the colors as they are presented. For a translucent color that means the blended color. Testing the unblended hex value tests a color nobody sees.</p>
+      <h3>What about text over an image or a gradient?</h3>
+      <p>The background then changes from pixel to pixel, and the lowest-contrast area is the one that counts. This tool measures flat colors. Test the lightest and the darkest part of the image as separate backgrounds.</p>
+      <h3>Is CSS <code>opacity</code> the same as an alpha channel?</h3>
+      <p>For a single block of text on a flat background the result is the same. <code>opacity</code> on a container also fades its background and children together, so test the colors that end up on screen.</p>
+    </div>

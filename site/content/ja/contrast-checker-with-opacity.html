@@ -1,0 +1,111 @@
+<!--
+{
+  "title": "半透明・不透明度つきの色のコントラスト比チェック（WCAG・APCA）",
+  "description": "rgba や 8 桁の 16 進カラーコードなど、半透明の色のコントラスト比をチェックする方法。背景とアルファ合成した色で WCAG 2.2 のコントラスト比と APCA の Lc を計算します。",
+  "nav": "不透明度（透過）を含むコントラスト比のチェック",
+  "blurb": "rgba など半透明の色を、ブラウザーが実際に描画する合成後の色で測ります。",
+  "published": "2027-01-01",
+  "updated": "2027-01-01",
+  "image": "/guide/opacity.webp"
+}
+-->
+    <h1>不透明度（透過）を含むコントラスト比のチェック</h1>
+    <p class="lead">
+      半透明の色には、それ単体で決まるコントラスト比がありません。読む人が見るのは、その色と背後の色が混ざった色です。このチェッカーは先に色を合成し、その結果に対して WCAG 2.2 のコントラスト比と APCA の Lc を計算します。
+    </p>
+    <div class="actions">
+      <a class="cta" href="{{app}}">ツールを開く</a>
+      <a href="{{app}}?h=210&amp;s=100&amp;l=600&amp;a=50&amp;c=0b3d91&amp;m=color">例：濃い青の背景に不透明度 50% の文字</a>
+    </div>
+
+    <figure>
+      <img src="/guide/opacity.webp" width="1350" height="940" alt="文字色の不透明度を 50% にした画面。白、黒、濃い青の背景それぞれについて、合成後の色のコントラスト比がプレビューに表示されている。">
+      <figcaption>不透明度 50% の文字。各プレビューは、カラーコードそのものではなく合成後の色のコントラスト比を示します。</figcaption>
+    </figure>
+
+    <h2>合成の計算方法</h2>
+    <p>ブラウザーは、単色を別の単色の上に重ねるとき、sRGB の値をチャンネルごとに混ぜます。</p>
+<pre><code>// alpha は 0〜1、各チャンネルは 0〜255
+合成後 = Math.round(alpha * 文字色 + (1 - alpha) * 背景色)</code></pre>
+    <p>
+      意味があるのは、この合成後の色と背景色のコントラストです。<code>#00000099</code> の先頭 6 桁だけを見て計算すると、白背景で 21:1 になります。実際に描画される文字の色は <code>#666666</code> で、比は 5.74:1 です。
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <caption>白背景に黒い文字を重ねた場合</caption>
+        <thead>
+          <tr><th scope="col">不透明度</th><th scope="col">描画される色</th><th scope="col" class="num">WCAG 2.2</th><th scope="col" class="num">APCA</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">100%</th><td><span class="sw" style="background:#000000"></span>#000000</td><td class="num">21.00:1</td><td class="num">Lc 106.0</td></tr>
+          <tr><th scope="row">87%</th><td><span class="sw" style="background:#212121"></span>#212121</td><td class="num">16.10:1</td><td class="num">Lc 103.1</td></tr>
+          <tr><th scope="row">60%</th><td><span class="sw" style="background:#666666"></span>#666666</td><td class="num">5.74:1</td><td class="num">Lc 78.8</td></tr>
+          <tr><th scope="row">54%</th><td><span class="sw" style="background:#757575"></span>#757575</td><td class="num">4.61:1</td><td class="num">Lc 72.0</td></tr>
+          <tr><th scope="row">50%</th><td><span class="sw" style="background:#808080"></span>#808080</td><td class="num">3.95:1</td><td class="num">Lc 66.9</td></tr>
+          <tr><th scope="row">38%</th><td><span class="sw" style="background:#9E9E9E"></span>#9E9E9E</td><td class="num">2.68:1</td><td class="num">Lc 52.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      この表の中では、白背景で通常の文字の AA を満たすのは 54% までで、50% では満たしません。<code>#121212</code> のような暗い背景に白い文字を重ねた場合は、87% で 14.19:1、60% で 7.16:1、38% で 3.57:1 です。
+    </p>
+
+    <h2>半透明の色をチェックする</h2>
+    <ol>
+      <li>文字色を選び、輝度スライダーの下にある <em lang="en">Opacity</em>（不透明度）のスライダーで値を設定します。<code>#0074E880</code> のような 8 桁の 16 進コードを入力することもできます。</li>
+      <li><em lang="en">vs Custom</em> で背景色を設定します。背景色にも不透明度のスライダー（<em>A</em>）があります。</li>
+      <li>各プレビューのコントラスト比と Lc を確認します。どちらも合成後の色で測った値です。</li>
+    </ol>
+    <h3>背景も半透明の場合</h3>
+    <p>
+      半透明の背景は、その下のページの色が透けます。つまり、文字・背景・ページの 3 層になります。ページの色は <em lang="en">Preferences → Underlay</em> で設定します。初期値は白です。背景をこの下地に合成し、その上に文字を合成して測ります。
+    </p>
+
+    <h2>半透明にすると色相で結果が変わる</h2>
+    <p>
+      不透明な色では、コントラストは輝度だけで決まります。合成するとこの性質が崩れます。合成はチャンネルごとに、ガンマ補正のかかった値のまま行われるためです。輝度が同じ 2 色を同じ背景に合成しても、合成後の輝度は<em>一致しません</em>。次の 6 色はすべて輝度 0.60 で、不透明なら <code>#0B3D91</code> の上でどれも約 6.25:1 です。
+    </p>
+    <div class="table-wrap">
+      <table>
+        <caption>輝度 0.60 の色を、不透明度 50% で #0B3D91 に重ねた場合</caption>
+        <thead>
+          <tr><th scope="col">文字色</th><th scope="col">描画される色</th><th scope="col" class="num">コントラスト比</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><span class="sw" style="background:#D3D300"></span>#D3D300</th><td><span class="sw" style="background:#6F8849"></span>#6F8849</td><td class="num">2.53:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00ED00"></span>#00ED00</th><td><span class="sw" style="background:#069549"></span>#069549</td><td class="num">2.58:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FFBBBB"></span>#FFBBBB</th><td><span class="sw" style="background:#857CA6"></span>#857CA6</td><td class="num">2.60:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#FFB2FF"></span>#FFB2FF</th><td><span class="sw" style="background:#8578C8"></span>#8578C8</td><td class="num">2.64:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#C7C7FF"></span>#C7C7FF</th><td><span class="sw" style="background:#6982C8"></span>#6982C8</td><td class="num">2.69:1</td></tr>
+          <tr><th scope="row"><span class="sw" style="background:#00E3E3"></span>#00E3E3</th><td><span class="sw" style="background:#0690BA"></span>#0690BA</td><td class="num">2.73:1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>差は小さいものの、基準値の近くでは合否が入れ替わるのに十分な大きさです。</p>
+
+    <h2>どの不透明度でもコントラストを固定する</h2>
+    <p>
+      <a href="{{guide:contrast-lock}}">コントラスト比の固定</a>は、合成後の色に対して働きます。半透明では色相によって結果が変わるので、ホイール上で<em>もっとも不利な</em>色相・彩度でも目標を満たすように 2 色を決めます。それ以外の色はすべて目標を上回るので、コントラストが崩れることも、相手の色が動くこともなく、ホイールを自由に動かせます。
+    </p>
+    <p>
+      このとき、色そのものを曲げることはしません。半透明の色は、ホイールでもパレットでも書き出したファイルでも、スライダーが示すとおりの色です。合成を考慮するのは測定のときだけです。
+    </p>
+    <p>
+      不透明度を大きく下げると、届かない目標が出てきます。たとえば不透明度 40% の文字は、どんな色を選んでも 7:1 には届きません。そのときツールは、もっとも近い組み合わせに合わせたうえで、<span lang="en">“Text can't reach 7:1”</span> のように表示します。
+    </p>
+
+    <h2>書き出しでの不透明度</h2>
+    <p>
+      不透明度はどの書き出し形式でも保持されます。8 桁の 16 進（<code>#RRGGBBAA</code>）、<code>rgba()</code>、アルファ値つきの <code>oklch()</code>、alpha プロパティつきのデザイントークンです。16 進コードの入力欄は 3 桁・4 桁・6 桁・8 桁を受け付けます。
+    </p>
+
+    <div class="faq">
+      <h2>よくある質問</h2>
+      <h3>WCAG は透過の扱いを定めていますか。</h3>
+      <p>WCAG のコントラスト比は、表示されたときの色について定義されています。半透明の色の場合、それは合成後の色です。合成前のカラーコードで測っても、誰の目にも映らない色を測ることになります。</p>
+      <h3>画像やグラデーションの上の文字はどうなりますか。</h3>
+      <p>背景がピクセルごとに変わるので、もっともコントラストが低くなる部分が基準になります。このツールが測るのは単色どうしです。画像のいちばん明るい部分と暗い部分を、それぞれ背景色として測ってください。</p>
+      <h3>CSS の <code>opacity</code> はアルファチャンネルと同じですか。</h3>
+      <p>単色の背景の上に文字だけがある場合、結果は同じです。ただし、コンテナーに <code>opacity</code> を指定すると、その背景と子要素もまとめて薄くなります。最終的に画面に出る色で測ってください。</p>
+    </div>

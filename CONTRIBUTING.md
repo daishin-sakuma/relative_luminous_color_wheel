@@ -18,7 +18,8 @@ The app is intentionally small — three files, no runtime dependencies:
 - `src/main.js` — all application logic: wheel rendering (WebGL + 2D fallback), WCAG 2.2 / APCA contrast math, the target contrast lock, palette editing, global color vision simulation toggling, share links, export
 - `src/style.css` — all styles: CSS custom properties, dark/light themes, responsive width tiers and height-compression tiers for no-scroll desktop layouts
 - Licenses — keep the Licenses modal in `index.html`, `public/THIRD-PARTY-LICENSES.txt` and `THIRD_PARTY_NOTICES.md` in step
-- `public/` — static assets (icons, OGP image, manifest, full license texts)
+- `public/` — static assets (icons, OGP image, manifest, full license texts, guide screenshots)
+- `site/` — the guide pages (`/guides/`, `/ja/`): content fragments in `site/content/`, their stylesheet, and the Vite plugin that builds them, the sitemap and the 404 page. No script runs on these pages
 
 ## Guidelines
 

@@ -1,8 +1,17 @@
 {
   "name": "Relative Luminous Color Wheel",
   "short_name": "Color Wheel",
-  "description": "Free accessible color picker and WCAG 2.2 contrast checker with a contrast lock — hold a WCAG 2.2 ratio (or an experimental APCA Lc target) while exploring hue and saturation; every color on the wheel shares one relative luminance.",
+  "description": "Free color picker and WCAG 2.2 / APCA contrast checker with a contrast lock: hold 3:1, 4.5:1, 7:1 or an APCA Lc target while you explore hue and saturation. Every color on the wheel shares one relative luminance.",
   "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "design",
+    "productivity",
+    "utilities"
+  ],
   "display": "standalone",
   "background_color": "#0d0e17",
   "theme_color": "#121212",
@@ -32,6 +41,15 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/guide/overview.webp",
+      "sizes": "2700x1880",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "Color wheel with every hue at the same luminance, and contrast previews on white, black and a custom background"
     }
   ]
 }
