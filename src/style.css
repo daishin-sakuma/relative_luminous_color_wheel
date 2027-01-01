@@ -23,7 +23,21 @@
   ascent-override: 76%;
   descent-override: 24%;
   line-gap-override: 0%;
-  unicode-range: U+0020-02FF, U+2000-22FF;
+  /* NATS maps the four arrows ← ↑ → ↓ (U+2190–2193) to EMPTY glyphs, so the browser never
+     falls back and the arrow is simply missing ("Text → BG" read "Text   BG"). They are left
+     out of this range and drawn by the face below. */
+  unicode-range: U+0020-02FF, U+2000-218F, U+2194-22FF;
+}
+/* The four arrows, from a font that is already on the device. They are declared as part of
+   the NATS family rather than left to the font stack: where NATS is also INSTALLED (its
+   designers' and some users' machines) the system fallback would pick that copy, with the
+   same empty glyphs. If none of these exist the face is skipped and the stack takes over. */
+@font-face {
+  font-family: 'NATS';
+  src: local('Arial'), local('Helvetica Neue'), local('Segoe UI'), local('Roboto'), local('Noto Sans'), local('DejaVu Sans'), local('Liberation Sans');
+  font-weight: normal;
+  font-style: normal;
+  unicode-range: U+2190-2193;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
